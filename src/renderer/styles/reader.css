@@ -1,0 +1,20 @@
+/* Reader overrides from the theme panel, as in docs/design/themes.css.
+   The code-theme classes (.mdv.c-paper and friends) are generated from the presets in theme.ts. */
+.mdv.w-narrow {
+  --content-width: 58ch;
+}
+.mdv.w-wide {
+  --content-width: 88ch;
+}
+.mdv.s-s {
+  --scale: 0.92;
+}
+.mdv.s-l {
+  --scale: 1.12;
+}
+.mdv.f-sans {
+  --font-body: 'Inter', system-ui, sans-serif;
+}
+.mdv.f-serif {
+  --font-body: 'Newsreader', Georgia, serif;
+}

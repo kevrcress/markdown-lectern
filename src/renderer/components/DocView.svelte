@@ -1,0 +1,285 @@
+<script lang="ts">
+  import { imagePlaceholder, type TocEntry } from '@lectern/renderer-core';
+  import type { ThemeEntry } from '../../shared/api';
+  import { displayFolder } from '../doc';
+  import { handleCopyClick, handleDocClick } from '../links';
+  import { drawDiagrams } from '../mermaid';
+  import type { ScrollAnchor, Tab } from '../state/tabs.svelte';
+  import type { WikiView } from '../state/wikis.svelte';
+  import { showToast } from '../state/ui.svelte';
+
+  interface Props {
+    tab: Tab;
+    theme: ThemeEntry;
+    homeDir: string | undefined;
+    /** The tab's wiki, for the "Wiki / Folder / Page" breadcrumb. */
+    wiki: WikiView | undefined;
+    onInternal: (target: string, anchor: string | null, newTab: boolean) => void;
+    onLoadImages: () => void;
+    /** "Search for …" on the broken-link popover. */
+    onSearch: (query: string) => void;
+    activeHeading?: number;
+    progress?: number;
+    long?: boolean;
+    pastFirstScreen?: boolean;
+  }
+
+  let {
+    tab,
+    theme,
+    homeDir,
+    wiki,
+    onInternal,
+    onLoadImages,
+    onSearch,
+    activeHeading = $bindable(0),
+    progress = $bindable(0),
+    long = $bindable(false),
+    pastFirstScreen = $bindable(false),
+  }: Props = $props();
+
+  let scroller: HTMLElement | undefined = $state();
+  let body: HTMLElement | undefined = $state();
+  let popover = $state<{ top: number; left: number; target: string; text: string } | null>(null);
+
+  // The rail lists h2 to h4; the h1 is the page title.
+  const outline = $derived<TocEntry[]>(tab.doc ? tab.doc.result.toc.filter((h) => h.level >= 2 && h.level <= 4) : []);
+
+  // Wiki: "Wiki name / Folder / Page". Single file: the folder path and the file name.
+  const crumbs = $derived.by(() => {
+    if (!tab.path) return { folder: '', file: '' };
+    const rel = wiki ? wiki.index.rel(tab.path) : null;
+    if (wiki && rel !== null) {
+      const titles = wiki.index.crumbs(rel);
+      return { folder: [wiki.title, ...titles.slice(0, -1)].join(' / '), file: titles.at(-1) ?? '' };
+    }
+    const i = tab.path.lastIndexOf('/');
+    return { folder: displayFolder(tab.path.slice(0, i) || '/', homeDir), file: tab.path.slice(i + 1) };
+  });
+
+  /** Give the document keyboard focus (quick open returns focus here when it closes). */
+  export function focus(): void {
+    scroller?.focus({ preventScroll: true });
+  }
+
+  const reduceMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function byId(id: string): HTMLElement | null {
+    return body?.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`) ?? null;
+  }
+
+  function headingEls(): HTMLElement[] {
+    return outline.map((h) => byId(h.id)).filter((e): e is HTMLElement => e !== null);
+  }
+
+  /** Offset of `el` from the top of the scroll content. */
+  function contentTop(el: Element): number {
+    if (!scroller) return 0;
+    return scroller.scrollTop + el.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  }
+
+  /** Scroll so `el` lands 24px below the top, smoothly unless reduced motion is on. */
+  function scrollToEl(el: Element, smooth: boolean): void {
+    scroller?.scrollTo({ top: contentTop(el) - 24, behavior: smooth && !reduceMotion() ? 'smooth' : 'auto' });
+  }
+
+  /** Scroll-spy, per the design: the active heading is the last whose top is above a line 120px down. */
+  function spy(): void {
+    if (!scroller) return;
+    const top = scroller.getBoundingClientRect().top;
+    const els = headingEls();
+    let cur = 0;
+    els.forEach((h, i) => {
+      if (h.getBoundingClientRect().top - top < 120) cur = i;
+    });
+    const max = scroller.scrollHeight - scroller.clientHeight;
+    if (els.length > 0 && max > 0 && scroller.scrollTop >= max - 2) cur = els.length - 1;
+    activeHeading = cur;
+    progress = max > 0 ? scroller.scrollTop / max : 0;
+    long = scroller.scrollHeight > scroller.clientHeight * 2.5;
+    pastFirstScreen = scroller.scrollTop > scroller.clientHeight;
+  }
+
+  let frame = 0;
+  function onScroll(): void {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      spy();
+    });
+  }
+
+  export function scrollTop(): number {
+    return scroller?.scrollTop ?? 0;
+  }
+
+  export function goToHeading(index: number): void {
+    const el = headingEls()[index];
+    if (el) scrollToEl(el, true);
+  }
+
+  export function stepHeading(delta: 1 | -1): void {
+    const els = headingEls();
+    if (els.length === 0) return;
+    goToHeading(Math.max(0, Math.min(els.length - 1, activeHeading + delta)));
+  }
+
+  export function toTop(): void {
+    scroller?.scrollTo({ top: 0, behavior: reduceMotion() ? 'auto' : 'smooth' });
+  }
+
+  /** The last heading at or above the top of the viewport, and how far below it we are. */
+  export function captureAnchor(): ScrollAnchor {
+    if (!scroller || !body) return { id: null, offset: 0 };
+    const y = scroller.scrollTop;
+    let best: HTMLElement | null = null;
+    for (const h of body.querySelectorAll<HTMLElement>('h1[id],h2[id],h3[id],h4[id],h5[id],h6[id]')) {
+      if (contentTop(h) <= y + 1) best = h;
+      else break;
+    }
+    return best ? { id: best.id, offset: y - contentTop(best) } : { id: null, offset: y };
+  }
+
+  function flash(line: number): void {
+    if (!body) return;
+    // The changed block, or the nearest block that starts before it.
+    let target: HTMLElement | null = null;
+    for (const el of body.querySelectorAll<HTMLElement>(':scope > [data-line]')) {
+      if (Number(el.dataset['line']) <= line) target = el;
+      else break;
+    }
+    if (!target) return;
+    scrollToEl(target, true);
+    target.classList.add('changed');
+    window.setTimeout(() => target?.classList.remove('changed'), 2400);
+  }
+
+  export function afterRender(opts: {
+    anchor?: string | null;
+    restore?: ScrollAnchor;
+    scrollTop?: number;
+    flashLine?: number | null;
+  }): void {
+    popover = null;
+    if (!scroller) return;
+    if (opts.anchor) {
+      const el = byId(opts.anchor);
+      if (el) scrollToEl(el, false);
+      else scroller.scrollTop = 0;
+    } else if (opts.restore) {
+      const el = opts.restore.id ? byId(opts.restore.id) : null;
+      scroller.scrollTop = (el ? contentTop(el) : 0) + opts.restore.offset;
+    } else if (opts.scrollTop !== undefined) {
+      scroller.scrollTop = opts.scrollTop;
+    }
+    if (opts.flashLine != null) flash(opts.flashLine);
+    spy();
+  }
+
+  function onClick(event: MouseEvent): void {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    if (!target.closest('.linkpop')) popover = null;
+    if (target.closest('button.copy')) {
+      void handleCopyClick(event);
+      return;
+    }
+    if (target.closest('button.load-images')) {
+      onLoadImages();
+      return;
+    }
+    handleDocClick(event, {
+      openInternal: onInternal,
+      scrollToAnchor: (id) => {
+        const el = byId(id);
+        if (el) scrollToEl(el, true);
+        else showToast(`The heading “${id}” is not on this page.`);
+      },
+      broken: (link) => {
+        if (!scroller) return;
+        const r = link.getBoundingClientRect();
+        const s = scroller.getBoundingClientRect();
+        popover = {
+          top: r.bottom - s.top + scroller.scrollTop + 6,
+          left: Math.max(16, r.left - s.left),
+          target: shortTarget(link.dataset['target'] ?? link.getAttribute('href') ?? ''),
+          text: (link.textContent ?? '').trim(),
+        };
+      },
+    });
+  }
+
+  /** Show a link target relative to the wiki root or the document's folder when it is inside it. */
+  function shortTarget(target: string): string {
+    if (wiki && target.startsWith('/') && !target.startsWith(wiki.root + '/')) return target;
+    const root = wiki?.root ?? tab.doc?.folder?.root;
+    if (!root || !target.startsWith(root + '/')) return target;
+    return (wiki ? '/' : '') + target.slice(root.length + 1);
+  }
+
+  function onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') popover = null;
+  }
+
+  // After each render or theme change: draw diagrams, replace images that fail to load, update the spy.
+  $effect(() => {
+    const html = tab.doc?.result.html;
+    const currentTheme = theme;
+    if (!html || !body || !scroller) return;
+    const stop = drawDiagrams(body, scroller, currentTheme);
+    queueMicrotask(spy);
+    return stop;
+  });
+
+  $effect(() => {
+    const el = body;
+    if (!el) return;
+    const onError = (event: Event): void => {
+      const img = event.target;
+      if (!(img instanceof HTMLImageElement)) return;
+      const path = img.dataset['path'] ?? img.getAttribute('src') ?? '';
+      img.replaceWith(imagePlaceholder(document, 'Image not found', path, img.getAttribute('alt') ?? ''));
+    };
+    el.addEventListener('error', onError, true);
+    return () => el.removeEventListener('error', onError, true);
+  });
+</script>
+
+<svelte:window onkeydown={onKeydown} />
+
+<!-- Delegated clicks for links and buttons inside the document; those are natively focusable. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+<main class="scroll" bind:this={scroller} onscroll={onScroll} onclick={onClick} aria-label="Document" tabindex="-1">
+  {#if tab.error}
+    <div class="doc">
+      <div class="missing"><span><strong>Could not open this file</strong><br />{tab.error}</span></div>
+    </div>
+  {:else if tab.doc}
+    <article class="doc">
+      <nav class="crumbs" aria-label="Location"><span>{crumbs.folder} /</span><strong>{crumbs.file}</strong></nav>
+      <div class="doc-body" bind:this={body}>
+        <!-- renderer-core output is sanitized with DOMPurify before it gets here. -->
+        <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+        {@html tab.doc.result.html}
+      </div>
+    </article>
+    {#if popover}
+      <div
+        class="linkpop"
+        role="dialog"
+        aria-label="Broken link"
+        style:top="{popover.top}px"
+        style:left="{popover.left}px"
+      >
+        <strong>Page not found</strong>
+        <span>
+          This link points to <code>{popover.target}</code>, which is not in this {wiki ? 'wiki' : 'folder'}. It may
+          have been renamed or moved.
+        </span>
+        {#if popover.text}
+          <button class="btn" onclick={() => popover && onSearch(popover.text)}>Search for “{popover.text}”</button>
+        {/if}
+      </div>
+    {/if}
+  {/if}
+</main>

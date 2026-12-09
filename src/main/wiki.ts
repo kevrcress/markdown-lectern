@@ -1,0 +1,455 @@
+import { watch, type FSWatcher } from 'chokidar';
+import type { WebContents } from 'electron';
+import type { Dirent, Stats } from 'node:fs';
+import { readdir, readFile, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { isMarkdownFile, wikiTitle, type WikiListingEntry } from '@lectern/renderer-core/wiki';
+import { IPC, type FsEvent, type FsEventKind, type SearchResponse, type WikiSnapshot } from '../shared/api';
+import { canonical, grantedRealPath, inside } from './grants';
+import { decodeText } from './text';
+import { WikiSearch } from './search';
+
+/**
+ * Open wikis. Each root is scanned once, watched recursively, and indexed for quick open; windows that show
+ * the wiki subscribe to its tree updates and file events. The scan and the index stay in the main process
+ * so search works across every page without shipping the whole wiki to the renderer.
+ *
+ * Wiki content is untrusted: symlinks that leave the granted folder are never read or indexed, and every
+ * input that scales with the wiki (`.order` files, pages, indexed text) has a budget.
+ */
+
+/** Markdown pages listed per wiki: the only budget that decides whether pages can go missing. */
+const MAX_PAGES = 20000;
+/** Folders walked per wiki: a safety limit on scan time in very deep trees. */
+const MAX_FOLDERS = 50000;
+/** Other files (images, attachments), which only feed link and image checks, have their own budget. */
+const MAX_OTHER_FILES = 50000;
+const MAX_INDEXED_BYTES = 2 * 1024 * 1024;
+const MAX_INDEXED_PAGES = 5000;
+const MAX_INDEXED_TOTAL = 64 * 1024 * 1024;
+const MAX_ORDER_BYTES = 256 * 1024;
+const MAX_ORDER_TOTAL = 4 * 1024 * 1024;
+const DEBOUNCE_MS = 150;
+/**
+ * Folders never scanned: dependencies and build output, which hold no documentation of their own but can
+ * hold tens of thousands of files (.NET `bin`/`obj`, Rust/Maven `target`…), and version-control internals.
+ * Other hidden folders are scanned only with the "Show Hidden Folders" setting; `.attachments` (Azure
+ * DevOps wiki images) always is.
+ */
+const SKIP = new Set([
+  '.git',
+  '.svn',
+  '.hg',
+  'node_modules',
+  'bower_components',
+  'jspm_packages',
+  'bin',
+  'obj',
+  'target',
+  '__pycache__',
+  'venv',
+  '.DS_Store',
+]);
+
+function skipped(name: string, isDir: boolean, showHidden: boolean): boolean {
+  if (SKIP.has(name)) return true;
+  return !showHidden && isDir && name.startsWith('.') && name !== '.attachments';
+}
+
+export interface ScanOptions {
+  /** Scan hidden folders (`.github`, `.claude`…) too. */
+  readonly showHidden?: boolean;
+  /** Smaller limits, for tests. */
+  readonly limits?: { readonly pages: number; readonly folders: number; readonly others: number };
+}
+
+function watchFolder(wiki: Wiki): FSWatcher {
+  const { root } = wiki;
+  const showHidden = wiki.snapshot.showHidden;
+  const watcher = watch(root, {
+    ignoreInitial: true,
+    atomic: true,
+    // Watch only what the scan lists. For the last segment chokidar passes stats when it has them;
+    // without them a hidden name is treated as a folder (so `.git` is never watched), except `.order`.
+    ignored: (p: string, stats?: Stats) => {
+      const rel = toPosix(path.relative(root, p));
+      if (rel === '' || rel.startsWith('..')) return false;
+      const segs = rel.split('/');
+      const last = segs.length - 1;
+      return segs.some((seg, i) =>
+        skipped(seg, i < last || (stats ? stats.isDirectory() : seg !== '.order'), showHidden),
+      );
+    },
+  });
+  watcher.on('all', (eventName, p) => onDiskEvent(wiki, eventName, p));
+  watcher.on('error', (err) => console.warn(`[wiki] ${root}:`, err));
+  return watcher;
+}
+
+interface Wiki {
+  /** Canonical root, forward slashes. */
+  readonly root: string;
+  snapshot: WikiSnapshot;
+  readonly search: WikiSearch;
+  /** Null only while the wiki is being created or re-watched. */
+  watcher: FSWatcher | null;
+  readonly subscribers: Map<number, { contents: WebContents; count: number }>;
+  rescanTimer: NodeJS.Timeout | null;
+  /** Incremented per rescan; only the newest scan's result is committed. */
+  rescanGeneration: number;
+  readonly fileTimers: Map<string, { timer: NodeJS.Timeout; kind: FsEventKind }>;
+  /** Per-page index sequence, so a slow older read never overwrites a newer one. */
+  readonly indexSeq: Map<string, number>;
+  indexing: boolean;
+  /** Bytes of source text currently indexed, against MAX_INDEXED_TOTAL. */
+  indexedBytes: number;
+  readonly indexedSizes: Map<string, number>;
+  /** True when a page budget was hit, so search does not cover every page. */
+  indexIncomplete: boolean;
+}
+
+const wikis = new Map<string, Wiki>();
+/** The "Show Hidden Folders" setting, applied to wikis opened from now on. */
+let showHiddenFolders = false;
+/** Opens in progress, so two requests for the same folder share one scan, watcher and index. */
+const opening = new Map<string, Promise<Wiki | null>>();
+
+function toPosix(p: string): string {
+  return p.replace(/\\/g, '/');
+}
+
+/**
+ * Scan a folder (bounded), returning the listing and every `.order` file. Breadth-first, so when a huge
+ * folder hits a limit every top-level folder is still listed before any one folder's depths.
+ *
+ * Only Markdown pages count towards the page limit. Folders and other files have their own limits:
+ * hitting the folder limit means pages may be missing (`truncated`); hitting the other-files limit only
+ * means links to non-Markdown files can no longer be checked (`filesTruncated`).
+ */
+export async function scanFolder(root: string, opts: ScanOptions = {}): Promise<Omit<WikiSnapshot, 'root' | 'title'>> {
+  const showHidden = opts.showHidden === true;
+  const limits = opts.limits ?? { pages: MAX_PAGES, folders: MAX_FOLDERS, others: MAX_OTHER_FILES };
+  const realRoot = canonical(root) ?? root;
+  const listing: WikiListingEntry[] = [];
+  const orders: Record<string, string> = {};
+  let orderBytes = 0;
+  let pages = 0;
+  let folders = 0;
+  let others = 0;
+  let truncated = false;
+  let filesTruncated = false;
+  const queue: string[] = [''];
+  for (let next = 0; next < queue.length; next++) {
+    const rel = queue[next] ?? '';
+    let dirents: Dirent[];
+    try {
+      dirents = await readdir(path.join(root, rel), { withFileTypes: true });
+    } catch {
+      // An unreadable folder means the listing is incomplete: links into it must not be called broken.
+      truncated = true;
+      continue;
+    }
+    dirents.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const d of dirents) {
+      const isDir = d.isDirectory();
+      if (skipped(d.name, isDir, showHidden)) continue;
+      const childRel = rel ? `${rel}/${d.name}` : d.name;
+      if (isDir) {
+        if (folders >= limits.folders) {
+          truncated = true;
+          continue;
+        }
+        folders++;
+        listing.push({ path: childRel, kind: 'dir' });
+        queue.push(childRel);
+      } else if (d.isFile() || d.isSymbolicLink()) {
+        if (isMarkdownFile(d.name)) {
+          if (pages >= limits.pages) {
+            truncated = true;
+            continue;
+          }
+          pages++;
+        } else {
+          if (others >= limits.others) {
+            filesTruncated = true;
+            continue;
+          }
+          others++;
+        }
+        listing.push({ path: childRel, kind: 'file' });
+        if (d.name === '.order') {
+          const text = await readOrder(realRoot, path.join(root, childRel), MAX_ORDER_TOTAL - orderBytes);
+          if (text !== null) {
+            orders[rel] = text;
+            orderBytes += text.length;
+          }
+        }
+      }
+    }
+  }
+  return { listing, orders, truncated, filesTruncated, showHidden };
+}
+
+/** The canonical path of `file` if it stays inside `root` (symlinks resolved), else null. */
+function within(root: string, file: string): string | null {
+  const real = canonical(file);
+  return real !== null && inside(root, real) ? real : null;
+}
+
+/** A `.order` file's text, or null when it is too big, unreadable, or a symlink that leaves the wiki. */
+async function readOrder(root: string, file: string, budget: number): Promise<string | null> {
+  const real = within(root, file);
+  if (real === null) return null;
+  try {
+    const info = await stat(real);
+    if (!info.isFile() || info.size > Math.min(MAX_ORDER_BYTES, budget)) return null;
+    return decodeText(await readFile(real)).text;
+  } catch {
+    return null;
+  }
+}
+
+function forget(wiki: Wiki, rel: string): void {
+  wiki.search.remove(rel);
+  wiki.indexedBytes -= wiki.indexedSizes.get(rel) ?? 0;
+  wiki.indexedSizes.delete(rel);
+}
+
+async function indexPage(wiki: Wiki, rel: string): Promise<void> {
+  const seq = (wiki.indexSeq.get(rel) ?? 0) + 1;
+  wiki.indexSeq.set(rel, seq);
+  const current = (): boolean => wiki.indexSeq.get(rel) === seq;
+  // The canonical target must stay inside the wiki: a symlinked page pointing elsewhere is neither read
+  // nor indexed.
+  const real = within(wiki.root, path.join(wiki.root, rel));
+  if (real === null) {
+    forget(wiki, rel);
+    return;
+  }
+  try {
+    const info = await stat(real);
+    if (!current()) return;
+    // From here to the reservation there is no await, so concurrent pages cannot overshoot the budgets.
+    const already = wiki.indexedSizes.get(rel) ?? 0;
+    const overBudget =
+      (!wiki.indexedSizes.has(rel) && wiki.indexedSizes.size >= MAX_INDEXED_PAGES) ||
+      wiki.indexedBytes - already + info.size > MAX_INDEXED_TOTAL;
+    if (!info.isFile() || info.size > MAX_INDEXED_BYTES || overBudget) {
+      if (overBudget) wiki.indexIncomplete = true;
+      forget(wiki, rel);
+      return;
+    }
+    // Reserve this page's bytes before reading. A newer operation on the same page re-reserves (or
+    // forgets) under the same key, so a reservation is never counted twice.
+    wiki.indexedBytes += info.size - already;
+    wiki.indexedSizes.set(rel, info.size);
+    const text = decodeText(await readFile(real)).text;
+    if (!current()) return;
+    wiki.search.upsert(rel, text);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.warn(`[wiki] could not index ${rel}:`, err);
+    if (current()) forget(wiki, rel);
+  }
+}
+
+/** Index every page, yielding between batches so the main process stays responsive on big wikis. */
+async function indexAll(wiki: Wiki): Promise<void> {
+  wiki.indexing = true;
+  const pages = wiki.snapshot.listing.filter((e) => e.kind === 'file' && isMarkdownFile(e.path)).map((e) => e.path);
+  for (let i = 0; i < pages.length && wikis.get(wiki.root) === wiki; i += 25) {
+    await Promise.all(pages.slice(i, i + 25).map((rel) => indexPage(wiki, rel)));
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  wiki.indexing = false;
+}
+
+function send(wiki: Wiki, channel: string, payload: unknown): void {
+  for (const { contents } of wiki.subscribers.values()) if (!contents.isDestroyed()) contents.send(channel, payload);
+}
+
+function scheduleRescan(wiki: Wiki): void {
+  if (wiki.rescanTimer) clearTimeout(wiki.rescanTimer);
+  // Invalidate any scan in flight now, not when the next one starts: its listing predates this change.
+  const generation = ++wiki.rescanGeneration;
+  wiki.rescanTimer = setTimeout(() => {
+    wiki.rescanTimer = null;
+    void scanFolder(wiki.root, { showHidden: wiki.snapshot.showHidden }).then((scan) => {
+      // A newer scan started while this one ran: drop this result.
+      if (generation !== wiki.rescanGeneration || wikis.get(wiki.root) !== wiki) return;
+      wiki.snapshot = { ...wiki.snapshot, ...scan };
+      send(wiki, IPC.wikiUpdate, wiki.snapshot);
+    });
+  }, DEBOUNCE_MS);
+}
+
+/** Debounced per-file event, the same shape single-file watching sends. */
+function scheduleFileEvent(wiki: Wiki, rel: string, kind: FsEventKind): void {
+  const existing = wiki.fileTimers.get(rel);
+  if (existing) clearTimeout(existing.timer);
+  const merged: FsEventKind = existing?.kind === 'add' && kind === 'change' ? 'add' : kind;
+  const timer = setTimeout(() => {
+    wiki.fileTimers.delete(rel);
+    const event: FsEvent = { path: `${wiki.root}/${rel}`, kind: merged };
+    send(wiki, IPC.fsEvent, event);
+  }, DEBOUNCE_MS);
+  wiki.fileTimers.set(rel, { timer, kind: merged });
+}
+
+function onDiskEvent(wiki: Wiki, eventName: string, absPath: string): void {
+  const rel = toPosix(path.relative(wiki.root, absPath));
+  if (rel === '' || rel.startsWith('..')) return;
+  const name = rel.slice(rel.lastIndexOf('/') + 1);
+  if (eventName === 'addDir' || eventName === 'unlinkDir' || name === '.order') {
+    scheduleRescan(wiki);
+    return;
+  }
+  if (!isMarkdownFile(name)) {
+    // Attachments and other files matter for image and link checks.
+    if (eventName === 'add' || eventName === 'unlink') scheduleRescan(wiki);
+    return;
+  }
+  if (eventName === 'change') {
+    void indexPage(wiki, rel);
+    scheduleFileEvent(wiki, rel, 'change');
+  } else if (eventName === 'add') {
+    void indexPage(wiki, rel);
+    scheduleRescan(wiki);
+    scheduleFileEvent(wiki, rel, 'add');
+  } else if (eventName === 'unlink') {
+    wiki.indexSeq.set(rel, (wiki.indexSeq.get(rel) ?? 0) + 1);
+    forget(wiki, rel);
+    scheduleRescan(wiki);
+    scheduleFileEvent(wiki, rel, 'unlink');
+  }
+}
+
+function subscribe(wiki: Wiki, contents: WebContents): void {
+  const sub = wiki.subscribers.get(contents.id);
+  if (sub) {
+    sub.count++;
+    return;
+  }
+  wiki.subscribers.set(contents.id, { contents, count: 1 });
+  contents.once('destroyed', () => {
+    wiki.subscribers.delete(contents.id);
+    release(wiki);
+  });
+}
+
+function release(wiki: Wiki): void {
+  if (wiki.subscribers.size > 0) return;
+  if (wiki.rescanTimer) clearTimeout(wiki.rescanTimer);
+  for (const t of wiki.fileTimers.values()) clearTimeout(t.timer);
+  void wiki.watcher?.close();
+  wikis.delete(wiki.root);
+}
+
+async function createWiki(root: string): Promise<Wiki | null> {
+  try {
+    if (!(await stat(root)).isDirectory()) return null;
+  } catch {
+    return null;
+  }
+  const title = wikiTitle(path.basename(root));
+  const scan = await scanFolder(root, { showHidden: showHiddenFolders });
+  const wiki: Wiki = {
+    root,
+    snapshot: { root, title, ...scan },
+    search: new WikiSearch(root, title),
+    watcher: null,
+    subscribers: new Map(),
+    rescanTimer: null,
+    rescanGeneration: 0,
+    fileTimers: new Map(),
+    indexSeq: new Map(),
+    indexing: true,
+    indexedBytes: 0,
+    indexedSizes: new Map(),
+    indexIncomplete: false,
+  };
+  wiki.watcher = watchFolder(wiki);
+  wikis.set(root, wiki);
+  void indexAll(wiki);
+  return wiki;
+}
+
+/**
+ * Apply the "Show Hidden Folders" setting: open wikis are rescanned, re-watched and re-indexed so hidden
+ * folders appear (or disappear) at once, and windows get the new tree.
+ */
+export async function setShowHiddenFolders(on: boolean): Promise<void> {
+  showHiddenFolders = on;
+  await Promise.all(
+    [...wikis.values()]
+      .filter((w) => w.snapshot.showHidden !== on)
+      .map(async (wiki) => {
+        if (wiki.rescanTimer) clearTimeout(wiki.rescanTimer);
+        wiki.rescanTimer = null;
+        const generation = ++wiki.rescanGeneration;
+        const scan = await scanFolder(wiki.root, { showHidden: on });
+        if (generation !== wiki.rescanGeneration || wikis.get(wiki.root) !== wiki) return;
+        wiki.snapshot = { ...wiki.snapshot, ...scan };
+        void wiki.watcher?.close();
+        wiki.watcher = watchFolder(wiki);
+        const pages = new Set(
+          scan.listing.filter((e) => e.kind === 'file' && isMarkdownFile(e.path)).map((e) => e.path),
+        );
+        for (const rel of [...wiki.indexedSizes.keys()]) {
+          if (!pages.has(rel)) {
+            wiki.indexSeq.set(rel, (wiki.indexSeq.get(rel) ?? 0) + 1);
+            forget(wiki, rel);
+          }
+        }
+        wiki.indexIncomplete = false;
+        send(wiki, IPC.wikiUpdate, wiki.snapshot);
+        void indexAll(wiki);
+      }),
+  );
+}
+
+/** Open (or join) a wiki for a window. Returns null for folders the user has not opened. */
+export async function openWiki(contents: WebContents, raw: unknown): Promise<WikiSnapshot | null> {
+  const real = grantedRealPath(raw);
+  if (real === null) return null;
+  const root = toPosix(real);
+  let wiki = wikis.get(root) ?? null;
+  if (!wiki) {
+    let pending = opening.get(root);
+    if (!pending) {
+      pending = createWiki(root).finally(() => opening.delete(root));
+      opening.set(root, pending);
+    }
+    wiki = await pending;
+  }
+  if (!wiki || contents.isDestroyed()) return null;
+  subscribe(wiki, contents);
+  return wiki.snapshot;
+}
+
+function lookup(raw: unknown): Wiki | undefined {
+  if (typeof raw !== 'string') return undefined;
+  return wikis.get(raw) ?? wikis.get(toPosix(canonical(raw) ?? path.resolve(raw)));
+}
+
+export function closeWiki(contents: WebContents, raw: unknown): void {
+  const wiki = lookup(raw);
+  const sub = wiki?.subscribers.get(contents.id);
+  if (!wiki || !sub) return;
+  if (--sub.count <= 0) wiki.subscribers.delete(contents.id);
+  release(wiki);
+}
+
+export function searchWiki(raw: unknown, query: unknown): SearchResponse {
+  const wiki = typeof query === 'string' && query.length <= 200 ? lookup(raw) : undefined;
+  if (!wiki || typeof query !== 'string') return { results: [], indexing: false, incomplete: false };
+  return {
+    results: wiki.search.query(query),
+    indexing: wiki.indexing,
+    incomplete: wiki.indexIncomplete || wiki.snapshot.truncated,
+  };
+}
+
+export async function closeAllWikis(): Promise<void> {
+  await Promise.all([...wikis.values()].map((w) => w.watcher?.close()));
+  wikis.clear();
+}

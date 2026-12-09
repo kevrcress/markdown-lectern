@@ -1,0 +1,33 @@
+{
+  "name": "@lectern/renderer-core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Framework-free Markdown rendering, Azure DevOps wiki logic and theme tokens for Markdown Lectern.",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./headings": "./src/headings.ts",
+    "./themes": "./src/themes/index.ts",
+    "./wiki": "./src/wiki/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^30.0.0",
+    "jsdom": "^29.1.1",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "dompurify": "^3.5.1",
+    "github-slugger": "^2.0.0",
+    "markdown-it": "^15.0.3",
+    "markdown-it-anchor": "^10.1.0",
+    "markdown-it-footnote": "^4.0.0",
+    "shiki": "^4.6.1",
+    "yaml": "^2.9.1"
+  }
+}

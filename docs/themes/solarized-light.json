@@ -1,0 +1,32 @@
+{
+  "name": "Solarized Light",
+  "base": "paper",
+  "tokens": {
+    "bg": "#FDF6E3",
+    "surface": "#F5EDD6",
+    "surface-2": "#EBE2C8",
+    "text": "#3B4E55",
+    "heading": "#073642",
+    "muted": "#56676D",
+    "accent": "#1D6FA5",
+    "on-accent": "#FFFFFF",
+    "link": "#1D6FA5",
+    "border": "#E6DDC3",
+    "border-strong": "#CFC4A6",
+    "inline-code-bg": "#F1E9D2",
+    "code-bg": "#F5EDD6",
+    "code-text": "#3B4E55",
+    "code-border": "#E6DDC3",
+    "syn-keyword": "#6A6F00",
+    "syn-string": "#17675F",
+    "syn-comment": "#5C6E73",
+    "syn-flag": "#B0331F",
+    "note-bg": "#EAF1F6",
+    "note-border": "#B9D0E0",
+    "note-text": "#1A5480",
+    "warn-bg": "#FBEFD5",
+    "warn-border": "#E4C88A",
+    "warn-text": "#7A4A00"
+  },
+  "reader": { "width": "std", "font": "serif" }
+}

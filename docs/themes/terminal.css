@@ -1,0 +1,29 @@
+/* @name Terminal */
+/* @base night */
+
+/*
+ * A CSS theme: every `--token: value` declaration below is read, whatever selector it sits in.
+ * Tokens you leave out come from the @base preset (Late Night here). Other CSS rules are ignored.
+ */
+.terminal {
+  --bg: #0d1117;
+  --surface: #0a0d12;
+  --surface-2: #161b22;
+  --text: #c9d1d9;
+  --heading: #f0f6fc;
+  --muted: #8b949e;
+  --accent: #3fb950;
+  --on-accent: #0d1117;
+  --link: #58a6ff;
+  --border: #21262d;
+  --border-strong: #30363d;
+  --code-bg: #0a0d12;
+  --syn-keyword: #ff7b72;
+  --syn-string: #a5d6ff;
+  --syn-comment: #8b949e;
+  --syn-flag: #79c0ff;
+  --font-body: 'JetBrains Mono', ui-monospace, monospace;
+  --font-heading: 'JetBrains Mono', ui-monospace, monospace;
+  --base-size: 15px;
+  --content-width: 80ch;
+}

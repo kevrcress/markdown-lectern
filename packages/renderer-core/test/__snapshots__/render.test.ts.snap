@@ -1,0 +1,116 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`render: the rendering sample > matches the snapshot 1`] = `
+"<h1 id="rendering-sample" data-line="7">Rendering sample</h1><div class="fm" aria-label="Front matter"><span>owner: platform-team</span><span>updated: 2026-11-18</span><span>tags: runbook, deploy</span></div>
+<p data-line="9">Every element the viewer supports, in one page. This paragraph has <strong>bold</strong>, <em>italic</em>, <code>inline code</code>, a <a href="./other-page.md" data-link="internal" data-target="/docs/other-page.md">link to another page</a>, an <a href="https://example.com/docs" data-link="external" rel="noopener noreferrer">external link</a> and a footnote.<sup class="footnote-ref"><a href="#fn1" id="fnref1" data-link="anchor">1</a></sup></p>
+<nav class="toc-inline" aria-label="Contents"><div>Contents</div><ul><li><a href="#lists" data-link="anchor">Lists</a><ul><li><a href="#task-list" data-link="anchor">Task list</a></li></ul></li><li><a href="#code" data-link="anchor">Code</a><ul><li><a href="#environment-flags" data-link="anchor">Environment flags</a></li></ul></li><li><a href="#diagrams" data-link="anchor">Diagrams</a></li><li><a href="#quotes-and-images" data-link="anchor">Quotes and images</a></li></ul></nav>
+<div class="callout note note" role="note" data-line="13"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"></circle><path d="M8 7.2v3.6M8 5v.4"></path></svg><div class="callout-body"><p class="callout-title"><strong>Note</strong></p>
+<p>Deploys are blocked during a change freeze. Check the release calendar before you tag.</p>
+</div></div>
+<div class="callout note tip" role="note" data-line="16"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12.5h4M6.5 14.5h3M8 1.75a4.25 4.25 0 0 0-2.4 7.76c.5.35.9.9.9 1.5v.49h3v-.49c0-.6.4-1.15.9-1.5A4.25 4.25 0 0 0 8 1.75z"></path></svg><div class="callout-body"><p class="callout-title"><strong>Tip</strong></p>
+<p>Use <code>--dry-run</code> first.</p>
+</div></div>
+<div class="callout note important" role="note" data-line="19"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H7l-3 2.5v-2.5h-.5a1 1 0 0 1-1-1z"></path><path d="M8 4.8v3M8 9.6v.4"></path></svg><div class="callout-body"><p class="callout-title"><strong>Important</strong></p>
+<p>Production needs sign-off.</p>
+</div></div>
+<div class="callout warn warning" role="note" data-line="22"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5 14 13H2z"></path><path d="M8 6.5v3M8 11v.4"></path></svg><div class="callout-body"><p class="callout-title"><strong>Warning</strong></p>
+<p>Never promote to production straight from a tag.</p>
+</div></div>
+<div class="callout warn caution" role="note" data-line="25"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 1.75h5l3.75 3.75v5l-3.75 3.75h-5L1.75 10.5v-5z"></path><path d="M8 5v3.5M8 10.6v.4"></path></svg><div class="callout-body"><p class="callout-title"><strong>Caution</strong></p>
+<p>Rolling back drops in-flight messages.</p>
+</div></div>
+<h2 id="lists" data-line="28">Lists</h2>
+<ol data-line="30">
+<li>Tag the release commit.</li>
+<li>Push the tag.
+<ul>
+<li>Wait for the pipeline.</li>
+<li>Watch the dashboard.</li>
+</ul>
+</li>
+<li>Promote to staging.</li>
+</ol>
+<ul data-line="36">
+<li>Unordered item
+<ul>
+<li>Nested item
+<ul>
+<li>Deeper item</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<h3 id="task-list" data-line="40">Task list</h3>
+<ul class="tasks" data-line="42">
+<li class="task done"><svg class="task-box" viewBox="0 0 16 16" role="img" aria-label="Done"><rect class="task-fill" x="1" y="1" width="14" height="14" rx="3.5"></rect><path class="task-check" d="m4.5 8.2 2.3 2.3 4.7-5" fill="none" stroke-width="1.6"></path></svg>Build is green on <code>main</code></li>
+<li class="task done"><svg class="task-box" viewBox="0 0 16 16" role="img" aria-label="Done"><rect class="task-fill" x="1" y="1" width="14" height="14" rx="3.5"></rect><path class="task-check" d="m4.5 8.2 2.3 2.3 4.7-5" fill="none" stroke-width="1.6"></path></svg>Database migration reviewed</li>
+<li class="task"><svg class="task-box" viewBox="0 0 16 16" role="img" aria-label="Not done"><rect x="1.75" y="1.75" width="12.5" height="12.5" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"></rect></svg>Release notes drafted</li>
+</ul>
+<h2 id="code" data-line="46">Code</h2>
+<div class="code" data-line="48"><div class="code-head"><span class="code-lang">bash</span><button class="ibtn copy" type="button" aria-label="Copy code"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"></rect><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"></path></svg><span>Copy</span></button></div><pre class="code-body"><code><span class="c"># tag and push</span>
+<span class="k">git </span>tag v2.4.0
+<span class="k">git </span>push origin v2.4.0
+<span class="k">./scripts/deploy.sh </span><span class="f">--env </span>staging <span class="f">--soak </span>5m</code></pre></div>
+<div class="code" data-line="55"><div class="code-head"><span class="code-lang">yaml</span><button class="ibtn copy" type="button" aria-label="Copy code"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"></rect><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"></path></svg><span>Copy</span></button></div><pre class="code-body"><code><span class="k">service</span>: <span class="s">orders-api</span>
+<span class="k">stages</span>:
+  - <span class="k">name</span>: <span class="s">staging</span>
+    <span class="k">soak</span>: <span class="s">5m </span><span class="c"># never shorten without sign-off</span></code></pre></div>
+<div class="code" data-line="62"><div class="code-head"><span class="code-lang">text</span><button class="ibtn copy" type="button" aria-label="Copy code"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"></rect><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"></path></svg><span>Copy</span></button></div><pre class="code-body"><code>plain text block with no language</code></pre></div>
+<h4 id="environment-flags" data-line="66">Environment flags</h4>
+<div class="tablewrap" data-line="68"><table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Default</th>
+<th>Staging</th>
+<th>Production</th>
+<th>Type</th>
+<th>Owner</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--env</code></td>
+<td>staging</td>
+<td>staging</td>
+<td>production</td>
+<td>string</td>
+<td>platform</td>
+<td>Target environment for the run</td>
+</tr>
+<tr>
+<td><code>--soak</code></td>
+<td>5m</td>
+<td>5m</td>
+<td>30m</td>
+<td>duration</td>
+<td>platform</td>
+<td>Time to hold before promoting further</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="diagrams" data-line="73">Diagrams</h2>
+<div class="mermaid" data-line="75"><pre class="mermaid-src">graph LR
+  Tag --&gt; Staging --&gt; Verify --&gt; Production
+</pre></div>
+<div class="mermaid" data-line="80"><pre class="mermaid-src">graph TD
+  A[Staging checks] --&gt;|pass| B[Promote]
+  A --&gt;|fail| C[Roll back]
+</pre></div>
+<h2 id="quotes-and-images" data-line="86">Quotes and images</h2>
+<blockquote data-line="88">
+<p>If you are unsure, stop and ask in the release channel. A late release is cheaper than a bad one.</p>
+</blockquote>
+<figure data-line="90"><img src="/docs/images/release-calendar.png" alt="Release calendar with the change freeze shaded" title="Releases this month, with the change freeze shaded." loading="lazy" data-path="/docs/images/release-calendar.png"><figcaption>Releases this month, with the change freeze shaded.</figcaption></figure>
+<hr data-line="92">
+<p data-line="94">Back to the <a href="#rendering-sample" data-link="anchor">top</a>.</p>
+<section class="footnotes" aria-label="Footnotes">
+<ol>
+<li id="fn1" class="footnote-item"><p>Hotfixes use the same pipeline with a shorter staging soak. <a href="#fnref1" class="footnote-backref" aria-label="Back to text" data-link="anchor">↩</a></p>
+</li>
+</ol>
+</section>
+"
+`;

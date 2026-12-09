@@ -1,0 +1,132 @@
+import { app, BrowserWindow, shell } from 'electron';
+import path from 'node:path';
+import { IPC } from '../shared/api';
+import { acceptTargets, pathArgs } from './files';
+import { registerIpc, showOpenDialog, showOpenFolderDialog } from './ipc';
+import { buildMenu, type MenuActions } from './menu';
+import { handleAppProtocol, handleAssetProtocol, registerSchemes } from './protocols';
+import { blockRemoteImages, denyPermissions, hardenWebContents, setRemoteImagesAllowed } from './security';
+import { handleSquirrelEvent } from './squirrel';
+import {
+  closeStore,
+  getSettings,
+  getState,
+  loadStore,
+  onSettings,
+  onState,
+  settingsPath,
+  updateSettings,
+} from './store';
+import { listThemes, onThemes, startThemes, stopThemes, themesDir } from './themes';
+import { closeAllWatchers } from './watch';
+import { closeAllWikis, setShowHiddenFolders } from './wiki';
+import { appOrigin, broadcast, createWindow, openPaths, targetWindow } from './windows';
+
+const DEV_URL = MAIN_WINDOW_VITE_DEV_SERVER_URL;
+
+// Tests point the app at a throwaway profile so they never touch the real settings, themes or recents.
+// This must happen before the single-instance lock, which is scoped to the profile: otherwise a test
+// run would find the installed app's lock and hand its arguments to the real app.
+const userDataOverride = process.env['LECTERN_USER_DATA'];
+if (userDataOverride) app.setPath('userData', userDataOverride);
+
+if (handleSquirrelEvent()) {
+  // Installer event on Windows: the hook does its work and quits.
+} else if (!app.requestSingleInstanceLock()) {
+  // Another instance is running; it receives our argv through 'second-instance'.
+  app.quit();
+} else {
+  start();
+}
+
+function start(): void {
+  app.enableSandbox();
+  registerSchemes();
+  hardenWebContents(appOrigin);
+
+  /** Paths from Finder (`open-file`) that arrive before the app is ready. */
+  const early: string[] = [];
+  let isReady = false;
+
+  const open = (candidates: readonly string[]): void => {
+    void acceptTargets(candidates).then((paths) => {
+      if (paths.length > 0) openPaths(paths);
+      else if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+  };
+
+  // macOS: double-click in Finder, drag onto the Dock icon, `open -a`.
+  app.on('open-file', (event, filePath) => {
+    event.preventDefault();
+    if (isReady) open([filePath]);
+    else early.push(filePath);
+  });
+
+  // Windows and Linux: a second launch (double-click while running) hands its argv to us.
+  app.on('second-instance', (_event, argv, cwd) => {
+    const paths = pathArgs(argv.slice(1), cwd);
+    if (paths.length > 0) open(paths);
+    else targetWindow()?.focus();
+  });
+
+  void app.whenReady().then(async () => {
+    loadStore();
+    startThemes();
+    denyPermissions();
+    blockRemoteImages(DEV_URL);
+    setRemoteImagesAllowed(getSettings().loadRemoteImages);
+    void setShowHiddenFolders(getSettings().showHiddenFolders);
+    handleAssetProtocol();
+    if (!DEV_URL) handleAppProtocol(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}`));
+    registerIpc();
+
+    const actions: MenuActions = {
+      openFile: () => {
+        const win = targetWindow();
+        void showOpenDialog(win).then((paths) => openPaths(paths.map((p) => ({ path: p, kind: 'file' as const }))));
+      },
+      openFolder: () => {
+        const win = targetWindow();
+        void showOpenFolderDialog(win).then((targets) => openPaths(targets));
+      },
+      newWindow: () => createWindow(),
+      openSettingsFile: () => void shell.openPath(settingsPath()),
+      openThemesFolder: () => void shell.openPath(themesDir()),
+      setLoadRemoteImages: (on) => updateSettings({ loadRemoteImages: on }),
+      setShowHiddenFolders: (on) => updateSettings({ showHiddenFolders: on }),
+    };
+    buildMenu(getSettings(), actions, Boolean(DEV_URL));
+
+    onSettings((settings) => {
+      setRemoteImagesAllowed(settings.loadRemoteImages);
+      void setShowHiddenFolders(settings.showHiddenFolders);
+      buildMenu(settings, actions, Boolean(DEV_URL));
+      broadcast(IPC.settings, settings);
+    });
+    onState((state) => broadcast(IPC.state, state));
+    onThemes((themes) => broadcast(IPC.themes, themes));
+    // Fall back to Paper if the remembered theme file was removed.
+    if (!listThemes().some((t) => t.id === getState().theme))
+      console.warn('[themes] remembered theme missing; using Paper.');
+
+    const argvStart = app.isPackaged ? 1 : 2;
+    let initial = await acceptTargets([...pathArgs(process.argv.slice(argvStart)), ...early]);
+    if (initial.length === 0 && !app.isPackaged && process.env['LECTERN_NO_SAMPLE'] === undefined) {
+      initial = await acceptTargets([path.resolve(app.getAppPath(), 'fixtures', 'rendering-sample.md')]);
+    }
+    isReady = true;
+    createWindow(initial);
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+  });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit();
+  });
+
+  app.on('will-quit', () => {
+    void Promise.all([closeAllWatchers(), closeAllWikis(), stopThemes(), closeStore()]);
+  });
+}

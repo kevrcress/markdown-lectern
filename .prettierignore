@@ -1,0 +1,8 @@
+.vite/
+out/
+node_modules/
+package-lock.json
+fixtures/
+docs/design/
+.claude-hve-tracking/
+**/__snapshots__/

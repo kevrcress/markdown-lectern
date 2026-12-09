@@ -1,0 +1,40 @@
+# Builds the Windows installer (unsigned) so it can be downloaded from the run's Artifacts section,
+# without Git or Node on the Windows machine. See README > Installing on Windows.
+name: Windows installer
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run make
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Markdown-Lectern-Setup-${{ github.sha }}
+          path: out/make/squirrel.windows/x64/Markdown-Lectern-Setup.exe
+          if-no-files-found: error
+          retention-days: 30

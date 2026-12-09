@@ -1,0 +1,441 @@
+/* Adjustments to the prototype's chrome for the real app: native traffic lights, drag regions, real
+   buttons where the prototype used spans, and states the prototype did not draw. */
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+body {
+  overflow: hidden;
+}
+
+/* Window dragging: empty top-bar space and the rail's top row move the window. */
+.drag {
+  -webkit-app-region: drag;
+}
+.drag button,
+.no-drag,
+.bar .tabs,
+.bar button {
+  -webkit-app-region: no-drag;
+}
+.rail-top,
+.bar {
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+/* macOS draws real traffic lights; .lights is only the space they occupy (3 × 12px + 2 × 8px gaps). */
+.lights {
+  width: 52px;
+  height: 12px;
+  flex: none;
+}
+.os-win .lights {
+  display: none !important;
+}
+.rail .lights {
+  margin-left: 0;
+}
+
+/* Rail empty states. */
+.rail-empty {
+  margin: 4px 8px;
+  padding: 0 12px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+/* Tabs: the prototype's tab was one button; here the close control is its own button. */
+.tab {
+  cursor: default;
+  min-width: 64px;
+  flex: 0 1 auto;
+}
+.tabs {
+  overflow: hidden;
+}
+.tab-x {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  color: var(--muted) !important;
+  flex: none;
+}
+.tab-x:hover {
+  background: var(--border) !important;
+  color: var(--heading) !important;
+}
+.tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Windows caption buttons. */
+.wincontrols button {
+  width: 46px;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted) !important;
+}
+.wincontrols button:hover {
+  background: var(--surface-2) !important;
+}
+.wincontrols button.close:hover {
+  background: #c42b1c !important;
+  color: #fff !important;
+}
+
+/* Disabled controls (features arriving in later phases). */
+.mdv button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.mdv button:disabled:hover {
+  background: none;
+}
+
+/* Banner, toast and back-to-top are shown conditionally, so they need display set here. */
+.banner {
+  display: flex;
+}
+.toast {
+  display: flex;
+  z-index: 7;
+}
+.totop {
+  z-index: 4;
+}
+
+.start .inline-mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+/* Theme panel additions. */
+.panel {
+  display: flex;
+}
+.panel-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.panel-note code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+.customs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.custom {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 0 8px !important;
+  border-radius: 7px;
+  border: 1px solid transparent !important;
+}
+.custom:hover {
+  background: var(--surface-2) !important;
+}
+.custom.on {
+  border-color: var(--accent) !important;
+  color: var(--heading) !important;
+  font-weight: 600;
+}
+.sw-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 3px solid;
+  box-sizing: border-box;
+  flex: none;
+}
+.custom-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.custom-kind {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.panel-warn {
+  margin: 0 0 4px;
+  padding: 6px 10px 6px 26px;
+  border-radius: 6px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: 12px;
+}
+
+/* Wiki tree rows: the prototype's row was one button; here the chevron and the label are separate
+   controls, because a folder that is also a page opens on its label and expands on its chevron. */
+.wiki-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+/*
+ * Nested pages and folders indent 18px per level. The depth comes in as --depth, because chrome.css gives
+ * every .row `padding: 0 8px !important`, which an inline padding cannot override.
+ */
+.wiki-tree .row {
+  padding-left: calc(8px + var(--depth, 0) * 18px) !important;
+  padding-right: 4px !important;
+  gap: 2px;
+}
+.wiki-tree .row:hover {
+  background: var(--surface-2);
+}
+.wiki-tree .chev {
+  flex: none;
+  width: 18px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: var(--muted);
+}
+.wiki-tree button.chev:hover {
+  background: var(--border);
+}
+.wiki-tree .chev svg {
+  transition: transform 0.12s ease;
+}
+.row-label {
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit !important;
+}
+.wiki-tree .row.cur .row-label {
+  font-weight: 600;
+}
+.scroll:focus {
+  outline: none;
+}
+
+/* Quick open: shown when open, scroll inside the list. */
+.scrim {
+  display: flex;
+}
+.results {
+  max-height: min(420px, 60vh);
+  overflow-y: auto;
+}
+.res .rt mark:empty {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wiki-tree .chev svg {
+    transition: none;
+  }
+}
+
+/* Focus mode: the rail is hidden and the top bar fades until the pointer nears the top edge. */
+.mdv.focus .bar {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.mdv.focus.bar-peek .bar,
+.mdv.focus .bar:focus-within {
+  opacity: 1;
+}
+.mdv.focus .progress {
+  opacity: 0.6;
+}
+
+/* Find bar (not in the design): a slim strip under the top bar in the chrome's colours. */
+.findbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px 6px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+}
+.findbar input {
+  flex: 0 1 320px;
+  min-width: 0;
+  height: 26px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--heading);
+  font: inherit;
+}
+.findbar input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.find-count {
+  min-width: 72px;
+  font-size: 12px;
+}
+
+/* Theme panel: colour rows open the native picker; the input covers the row invisibly. */
+.toks {
+  display: flex;
+  flex-direction: column;
+}
+.tok {
+  position: relative;
+  border-radius: 6px;
+  padding: 0 6px;
+  margin: 0 -6px;
+  cursor: pointer;
+}
+.tok:hover {
+  background: var(--surface-2);
+}
+.tok.readonly {
+  cursor: default;
+}
+.tok-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+}
+.tok:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.panel-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text);
+}
+.panel-check input {
+  accent-color: var(--accent);
+}
+
+/* Rail: the wiki title row carries a pin toggle. */
+.rail-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 12px !important;
+}
+.rail-pin {
+  height: 22px !important;
+  min-width: 22px !important;
+  padding: 0 !important;
+  color: var(--muted);
+  opacity: 0.7;
+}
+.rail-pin.on,
+.rail-pin:hover,
+.rail-pin:focus-visible {
+  opacity: 1;
+  color: var(--accent);
+}
+
+/* Start screen rows with a pin / remove action. */
+.item-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.item-row .item {
+  flex: 1;
+  min-width: 0;
+}
+.item-act {
+  position: absolute;
+  right: -4px;
+  opacity: 0;
+  color: var(--muted);
+}
+.item-row:hover .item-act,
+.item-act:focus-visible {
+  opacity: 1;
+}
+.item-row:hover .when {
+  visibility: hidden;
+}
+.start-empty {
+  margin: 4px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Tabs being dragged. */
+.tab[draggable='true'] {
+  -webkit-user-drag: element;
+}
+
+/* Find in page highlights (CSS Custom Highlight API), coloured from the theme's accent. */
+::highlight(find-match) {
+  background-color: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+::highlight(find-current) {
+  background-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--heading);
+}
+
+/* Bookmarks: the top-bar toggle, the sidebar list and the start-screen groups. */
+.bookmark-btn.on {
+  color: var(--accent);
+}
+.rail-bookmarks {
+  flex: none;
+  max-height: 30vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0 12px 10px;
+}
+.rail-bookmarks .rail-label {
+  padding-left: 8px;
+}
+.rail-bookmarks .row svg {
+  color: var(--accent);
+}
+.bookmark-group + .bookmark-group {
+  margin-top: 10px;
+}
+.bookmark-group-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.bookmark-group-h svg {
+  width: 14px;
+  height: 14px;
+}

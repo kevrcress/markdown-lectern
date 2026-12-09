@@ -1,0 +1,589 @@
+<script lang="ts">
+  import { readerClasses, type ReaderPrefs, type TokenName } from '@lectern/renderer-core/themes';
+  import { onMount } from 'svelte';
+  import type { MenuCommand, OpenTarget, SearchResult, ThemeEntry } from '../shared/api';
+  import DocView from './components/DocView.svelte';
+  import FindBar from './components/FindBar.svelte';
+  import QuickOpen from './components/QuickOpen.svelte';
+  import Rail from './components/Rail.svelte';
+  import StartView from './components/StartView.svelte';
+  import ThemePanel from './components/ThemePanel.svelte';
+  import TopBar from './components/TopBar.svelte';
+  import { tabs, type Tab } from './state/tabs.svelte';
+  import { dismissToast, showToast, ui } from './state/ui.svelte';
+  import { wikis } from './state/wikis.svelte';
+  import { applyThemeTokens, readerForTheme, stepSize } from './theme';
+
+  const platform = window.lectern.platform;
+  const mac = platform === 'darwin';
+  const shortcut = (macKeys: string, other: string): string => (mac ? macKeys : other);
+
+  let docView: ReturnType<typeof DocView> | undefined = $state();
+  let rail: ReturnType<typeof Rail> | undefined = $state();
+  let activeHeading = $state(0);
+  let progress = $state(0);
+  let long = $state(false);
+  let pastFirstScreen = $state(false);
+
+  const active = $derived(tabs.active);
+  const activeWiki = $derived(wikis.get(active?.wikiRoot ?? null));
+  /** Quick open: null when closed, else the query it opened with. */
+  let quickQuery = $state<string | null>(null);
+  let finding = $state(false);
+  /** Colour being dragged in the theme panel's picker, shown live before it is saved. */
+  let preview = $state<Partial<Record<TokenName, string>>>({});
+  /** Focus mode hides the rail and fades the top bar; `peek` reveals the bar when the pointer nears the top. */
+  let focusMode = $state(false);
+  let peek = $state(false);
+
+  /** A wiki can carry its own theme; otherwise the global choice applies. */
+  const wikiThemeId = $derived(active?.wikiRoot ? ui.persisted.wikiTheme[active.wikiRoot] : undefined);
+  const baseTheme = $derived<ThemeEntry | undefined>(
+    ui.themes.find((t) => t.id === (wikiThemeId ?? ui.persisted.theme)) ?? ui.themes.find((t) => t.id === 'paper'),
+  );
+  const theme = $derived<ThemeEntry | undefined>(
+    baseTheme && Object.keys(preview).length > 0
+      ? { ...baseTheme, tokens: { ...baseTheme.tokens, ...preview } }
+      : baseTheme,
+  );
+  const reader = $derived<ReaderPrefs | null>(theme ? readerForTheme(theme, ui.persisted.reader[theme.id]) : null);
+  const outline = $derived(active?.doc ? active.doc.result.toc.filter((h) => h.level >= 2 && h.level <= 4) : []);
+  const rootClass = $derived(
+    [
+      'mdv',
+      theme ? `t-${theme.source === 'preset' ? theme.id : 'custom'}` : '',
+      mac ? 'os-mac' : 'os-win',
+      `rail-${active?.path && !focusMode ? ui.rail : 'off'}`,
+      focusMode ? 'focus' : '',
+      focusMode && peek ? 'bar-peek' : '',
+      ...(reader ? readerClasses(reader) : []),
+    ]
+      .filter(Boolean)
+      .join(' '),
+  );
+
+  $effect(() => {
+    if (theme) applyThemeTokens(theme);
+  });
+
+  $effect(() => {
+    const t = active?.doc?.result.title ?? active?.path?.split('/').pop();
+    document.title = t ? `${t} — Markdown Lectern` : 'Markdown Lectern';
+  });
+
+  function setReader(patch: Partial<ReaderPrefs>): void {
+    if (!theme || !reader) return;
+    void window.lectern.setReader(theme.id, { ...reader, ...patch });
+  }
+
+  function toggleRail(): void {
+    const width = document.querySelector('.mdv')?.clientWidth ?? window.innerWidth;
+    const shown = ui.rail === 'on' || (ui.rail === 'auto' && width > 820);
+    ui.rail = shown ? 'off' : 'on';
+  }
+
+  function toggleThemePanel(): void {
+    ui.overlay = ui.overlay === 'theme' ? 'none' : 'theme';
+  }
+
+  /** Pick a theme: for this wiki only when its override is on, else for everything. */
+  function pickTheme(id: string): void {
+    preview = {};
+    const root = active?.wikiRoot;
+    if (root && wikiThemeId !== undefined) void window.lectern.setWikiTheme(root, id);
+    else void window.lectern.setTheme(id);
+  }
+
+  /** Save a colour. A preset is copied to an editable user theme first, so presets never change. */
+  async function editToken(token: TokenName, value: string): Promise<void> {
+    if (!theme) return;
+    let id = theme.id;
+    if (theme.source === 'preset') {
+      const copy = await window.lectern.duplicateTheme(theme.id);
+      if (!copy) return;
+      id = copy;
+      pickTheme(copy);
+      showToast(`Saved as “${theme.name} copy” so the ${theme.name} preset stays unchanged.`);
+    }
+    const result = await window.lectern.setThemeToken(id, token, value);
+    if (!result.ok) {
+      preview = {};
+      showToast(result.error ?? 'Could not save the colour.');
+    }
+  }
+
+  async function duplicateTheme(): Promise<void> {
+    if (!theme) return;
+    const copy = await window.lectern.duplicateTheme(theme.id);
+    if (copy) pickTheme(copy);
+  }
+
+  function toggleWikiOverride(on: boolean): void {
+    const root = active?.wikiRoot;
+    if (!root || !theme) return;
+    void window.lectern.setWikiTheme(root, on ? theme.id : null);
+  }
+
+  function toggleFocus(): void {
+    focusMode = !focusMode;
+    peek = false;
+    if (mac) window.lectern.setWindowButtonsVisible(!focusMode);
+  }
+
+  // In focus mode the bar comes back while the pointer is near the top edge (or focus is inside it).
+  function onPointerMove(event: PointerEvent): void {
+    if (!focusMode) return;
+    const near = event.clientY < 56;
+    if (near !== peek) {
+      peek = near;
+      if (mac) window.lectern.setWindowButtonsVisible(near);
+    }
+  }
+
+  function isNarrow(): boolean {
+    return (document.querySelector('.mdv')?.clientWidth ?? window.innerWidth) <= 820;
+  }
+
+  // Below 820px the rail is an overlay drawer: a click outside it closes it.
+  function onPointerDown(event: PointerEvent): void {
+    if (ui.rail !== 'on' || !isNarrow()) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target && !target.closest('.rail') && !target.closest('[aria-label="Toggle sidebar"]')) ui.rail = 'auto';
+  }
+
+  /** Open a start-screen item. Main re-grants it because it is on the recent or pinned list. */
+  async function openTarget(target: OpenTarget): Promise<void> {
+    const accepted = await window.lectern.openKnown(target.path);
+    if (accepted.length === 0) {
+      showToast(`“${target.path.split('/').pop() ?? target.path}” is no longer there.`, 'Remove', () => {
+        window.lectern.unpin(target.path);
+        window.lectern.forgetRecent(target.path);
+        window.lectern.unbookmark(target.path);
+      });
+      return;
+    }
+    await tabs.open(accepted);
+  }
+
+  const bookmarked = $derived(Boolean(active?.path && ui.persisted.bookmarks.some((b) => b.path === active.path)));
+
+  /** This wiki's bookmarks for the sidebar, titled as the tree titles them now. */
+  const wikiBookmarks = $derived(
+    activeWiki
+      ? ui.persisted.bookmarks
+          .filter((b) => b.wikiRoot === activeWiki.root && activeWiki.index.rel(b.path) !== null)
+          .map((b) => ({ path: b.path, title: wikis.pageTitle(activeWiki, b.path) }))
+      : [],
+  );
+
+  /** Bookmark the active page, or remove its bookmark. */
+  function toggleBookmark(): void {
+    const tab = tabs.active;
+    if (!tab?.path || !tab.doc) return;
+    if (ui.persisted.bookmarks.some((b) => b.path === tab.path)) {
+      window.lectern.unbookmark(tab.path);
+      showToast('Bookmark removed.');
+      return;
+    }
+    const view = wikis.get(tab.wikiRoot);
+    const dir = tab.path.slice(0, tab.path.lastIndexOf('/'));
+    window.lectern.bookmark({
+      path: tab.path,
+      title: tabs.title(tab),
+      wikiRoot: view?.root ?? null,
+      folderTitle: view?.title ?? dir.slice(dir.lastIndexOf('/') + 1),
+    });
+    showToast(
+      view
+        ? 'Bookmarked. It is on the start screen and in this folder’s sidebar.'
+        : 'Bookmarked. It is on the start screen.',
+    );
+  }
+
+  /** A tab dragged out of the window becomes its own window. */
+  function detach(tab: Tab, x: number, y: number): void {
+    if (!tab.path) return;
+    const target: OpenTarget = tab.wikiRoot
+      ? { path: tab.wikiRoot, kind: 'folder', page: tab.path }
+      : { path: tab.path, kind: 'file' };
+    window.lectern.detachTab(target, x, y);
+    void tabs.close(tab.id);
+  }
+
+  function onInternal(target: string, anchor: string | null, newTab: boolean): void {
+    const tab = tabs.active;
+    if (!tab) return;
+    // ⌘/Ctrl-click opens the page in a new tab behind the current one.
+    if (newTab) void tabs.open([{ path: target, kind: 'file' }], { background: true });
+    else void tabs.navigate(tab, target, anchor);
+  }
+
+  function loadImages(): void {
+    const tab = tabs.active;
+    if (!tab) return;
+    void window.lectern.allowRemoteImages().then(() => tabs.allowRemoteImages());
+  }
+
+  async function openFile(): Promise<void> {
+    const paths = await window.lectern.openFileDialog();
+    await tabs.open(paths.map((path) => ({ path, kind: 'file' as const })));
+  }
+
+  async function openFolder(): Promise<void> {
+    await tabs.open(await window.lectern.openFolderDialog());
+  }
+
+  function openQuick(query = ''): void {
+    ui.overlay = 'none';
+    quickQuery = query;
+  }
+
+  function closeQuick(): void {
+    quickQuery = null;
+    docView?.focus();
+  }
+
+  function onQuickResult(result: SearchResult, newTab: boolean): void {
+    closeQuick();
+    const tab = tabs.active;
+    if (newTab || !tab) void tabs.open([{ path: result.path, kind: 'file' }], { background: newTab });
+    else void tabs.navigate(tab, result.path, result.anchor ?? null);
+  }
+
+  function openWikiPage(path: string, newTab: boolean): void {
+    const tab = tabs.active;
+    if (newTab || !tab) void tabs.open([{ path, kind: 'file' }], { background: newTab });
+    else void tabs.navigate(tab, path, null);
+  }
+
+  async function openInEditor(): Promise<void> {
+    const path = tabs.active?.path;
+    if (!path) return;
+    const result = await window.lectern.openInEditor(path);
+    if (!result.ok) showToast(result.error ?? 'Could not open the editor.');
+  }
+
+  async function locate(tab: Tab): Promise<void> {
+    if (!tab.path) return;
+    const picked = await window.lectern.locateFile(tab.path);
+    if (picked) await tabs.relocate(tab, picked);
+  }
+
+  function onMenu(command: MenuCommand): void {
+    const tab = tabs.active;
+    switch (command) {
+      case 'open-file':
+        void openFile();
+        break;
+      case 'new-tab':
+        tabs.newTab();
+        break;
+      case 'close-tab':
+        if (tab) void tabs.close(tab.id);
+        break;
+      case 'next-tab':
+        void tabs.cycle(1);
+        break;
+      case 'prev-tab':
+        void tabs.cycle(-1);
+        break;
+      case 'back':
+        if (tab) void tabs.goBack(tab);
+        break;
+      case 'forward':
+        if (tab) void tabs.goForward(tab);
+        break;
+      case 'next-heading':
+        docView?.stepHeading(1);
+        break;
+      case 'prev-heading':
+        docView?.stepHeading(-1);
+        break;
+      case 'toggle-sidebar':
+        toggleRail();
+        break;
+      case 'theme-panel':
+        toggleThemePanel();
+        break;
+      case 'text-bigger':
+        if (reader) setReader({ size: stepSize(reader.size, 1) });
+        break;
+      case 'text-smaller':
+        if (reader) setReader({ size: stepSize(reader.size, -1) });
+        break;
+      case 'text-reset':
+        setReader({ size: 'm' });
+        break;
+      case 'reload':
+        if (tab?.path) void tabs.reload(tab, { notify: false });
+        break;
+      case 'open-in-editor':
+        void openInEditor();
+        break;
+      case 'toggle-bookmark':
+        toggleBookmark();
+        break;
+      case 'open-folder':
+        void openFolder();
+        break;
+      case 'quick-open':
+        if (quickQuery === null) openQuick();
+        else closeQuick();
+        break;
+      case 'focus-mode':
+        toggleFocus();
+        break;
+      case 'find':
+        finding = !finding;
+        break;
+    }
+  }
+
+  // Windows: a lone Alt press opens the application menu from the rail's menu button.
+  let altAlone = false;
+  function onKeydown(event: KeyboardEvent): void {
+    altAlone = event.key === 'Alt' && !event.repeat;
+    if (event.key === 'Escape') {
+      if (ui.overlay !== 'none') ui.overlay = 'none';
+      else if (ui.rail === 'on' && isNarrow()) ui.rail = 'auto';
+    }
+  }
+  function onKeyup(event: KeyboardEvent): void {
+    if (!mac && event.key === 'Alt' && altAlone) rail?.openMenu();
+    altAlone = false;
+  }
+
+  function onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+  }
+
+  async function onDrop(event: DragEvent): Promise<void> {
+    event.preventDefault();
+    const files = [...(event.dataTransfer?.files ?? [])];
+    if (files.length === 0) return;
+    const targets = await window.lectern.openDropped(files);
+    if (targets.length === 0) showToast('Drop Markdown files (.md, .markdown) or a folder.');
+    else await tabs.open(targets);
+  }
+
+  onMount(() => {
+    tabs.view = {
+      scrollTop: () => docView?.scrollTop() ?? 0,
+      captureAnchor: () => docView?.captureAnchor() ?? { id: null, offset: 0 },
+      afterRender: (opts) => docView?.afterRender(opts),
+    };
+    const offs = [
+      window.lectern.onMenu(onMenu),
+      window.lectern.onOpenPaths((targets) => void tabs.open(targets)),
+      window.lectern.onWikiUpdate((snapshot) => void tabs.handleWikiUpdate(snapshot)),
+      window.lectern.onFsEvent((e) => void tabs.handleFsEvent(e)),
+      window.lectern.onThemes((themes) => {
+        ui.themes = themes;
+        preview = {};
+      }),
+      window.lectern.onState((state) => {
+        ui.persisted = state;
+      }),
+      window.lectern.onSettings((settings) => {
+        const remoteChanged = settings.loadRemoteImages !== ui.settings.loadRemoteImages;
+        ui.settings = settings;
+        if (remoteChanged) void tabs.rerenderAll();
+      }),
+      window.lectern.win.onMaximized((m) => {
+        ui.maximized = m;
+      }),
+    ];
+    void (async () => {
+      const [info, settings, persisted, themes] = await Promise.all([
+        window.lectern.appInfo(),
+        window.lectern.getSettings(),
+        window.lectern.getState(),
+        window.lectern.listThemes(),
+      ]);
+      ui.info = info;
+      ui.settings = settings;
+      ui.persisted = persisted;
+      ui.themes = themes;
+      await tabs.open(await window.lectern.takePendingPaths());
+    })();
+    return () => offs.forEach((off) => off());
+  });
+</script>
+
+<svelte:window
+  onkeydown={onKeydown}
+  onkeyup={onKeyup}
+  ondragover={onDragOver}
+  ondrop={onDrop}
+  onpointermove={onPointerMove}
+  onpointerdown={onPointerDown}
+/>
+
+<div class={rootClass}>
+  {#if active?.path}
+    <Rail
+      bind:this={rail}
+      {outline}
+      active={activeHeading}
+      hasDocument={Boolean(active.doc)}
+      wiki={activeWiki}
+      currentPath={active.path}
+      {platform}
+      {shortcut}
+      onGo={(i) => docView?.goToHeading(i)}
+      onJump={() => openQuick()}
+      onOpenPage={openWikiPage}
+      onToggleNode={(id) => activeWiki && wikis.toggle(activeWiki, id)}
+      pinned={Boolean(activeWiki && ui.persisted.pinned.some((p) => p.path === activeWiki.root))}
+      onTogglePin={() => {
+        if (!activeWiki) return;
+        if (ui.persisted.pinned.some((p) => p.path === activeWiki.root)) window.lectern.unpin(activeWiki.root);
+        else window.lectern.pin({ path: activeWiki.root, title: activeWiki.title });
+      }}
+      bookmarks={wikiBookmarks}
+    />
+  {/if}
+
+  <div class="col">
+    <TopBar
+      tabs={tabs.tabs}
+      activeId={tabs.activeId}
+      label={(t) => tabs.title(t)}
+      {platform}
+      themeName={theme?.name ?? 'Paper'}
+      maximized={ui.maximized}
+      canOpenInEditor={Boolean(active?.path && !active.gone)}
+      onActivate={(id) => void tabs.activate(id)}
+      onClose={(id) => void tabs.close(id)}
+      onNewTab={() => tabs.newTab()}
+      onToggleRail={toggleRail}
+      onToggleTheme={toggleThemePanel}
+      onSearch={() => openQuick()}
+      onDetach={detach}
+      onOpenInEditor={() => void openInEditor()}
+      {bookmarked}
+      canBookmark={Boolean(active?.path && active.doc && !active.gone)}
+      onToggleBookmark={toggleBookmark}
+    />
+    {#if long && active?.doc}
+      <div class="progress" aria-hidden="true"><span style:width="{Math.round(progress * 100)}%"></span></div>
+    {/if}
+    {#if finding && active?.doc}
+      <FindBar
+        docKey={active.doc.result.html}
+        onClose={() => {
+          finding = false;
+          docView?.focus();
+        }}
+      />
+    {/if}
+    {#if active?.gone}
+      <div class="banner" role="status">
+        <span class="msg">
+          <strong>{active.path?.split('/').pop()}</strong> was moved or deleted on disk. You are reading the last copy that
+          loaded.
+        </span>
+        <button class="btn" onclick={() => void locate(active)}>Locate file…</button>
+        <button class="btn" onclick={() => void tabs.close(active.id)}>Close tab</button>
+      </div>
+    {/if}
+
+    <div class="work">
+      {#if active?.path && theme}
+        <DocView
+          bind:this={docView}
+          tab={active}
+          {theme}
+          homeDir={ui.info?.homeDir}
+          wiki={activeWiki}
+          {onInternal}
+          onLoadImages={loadImages}
+          onSearch={(q) => openQuick(q)}
+          bind:activeHeading
+          bind:progress
+          bind:long
+          bind:pastFirstScreen
+        />
+      {:else}
+        <StartView
+          pinned={ui.persisted.pinned}
+          bookmarks={ui.persisted.bookmarks}
+          recent={ui.persisted.recent}
+          homeDir={ui.info?.homeDir}
+          {shortcut}
+          onOpenFile={() => void openFile()}
+          onOpenFolder={() => void openFolder()}
+          onOpen={(t) => void openTarget(t)}
+        />
+      {/if}
+      {#if ui.overlay === 'theme' && theme && reader}
+        <ThemePanel
+          themes={ui.themes}
+          current={theme}
+          {reader}
+          wikiTitle={activeWiki?.title ?? null}
+          wikiOverride={wikiThemeId !== undefined}
+          onPick={pickTheme}
+          onReader={setReader}
+          onPreviewToken={(token, value) => {
+            preview = { ...preview, [token]: value };
+          }}
+          onEditToken={(token, value) => void editToken(token, value)}
+          onDuplicate={() => void duplicateTheme()}
+          onToggleWikiOverride={toggleWikiOverride}
+          onClose={() => {
+            ui.overlay = 'none';
+          }}
+        />
+      {/if}
+    </div>
+
+    {#if quickQuery !== null}
+      <QuickOpen
+        wikiRoot={activeWiki?.root ?? null}
+        wikiTitle={activeWiki?.title ?? null}
+        headings={active?.doc?.result.toc.filter((h) => h.level <= 4) ?? []}
+        currentPath={active?.path ?? null}
+        recentPages={tabs.recentPages}
+        recentFiles={ui.persisted.recent}
+        initialQuery={quickQuery}
+        {shortcut}
+        onOpen={onQuickResult}
+        onClose={closeQuick}
+      />
+    {/if}
+
+    {#if ui.toast}
+      <div class="toast" role="status">
+        <span class="dot" aria-hidden="true"></span><span>{ui.toast.message}</span>
+        {#if ui.toast.action}
+          <button
+            class="btn"
+            onclick={() => {
+              ui.toast?.action?.();
+              dismissToast();
+            }}
+          >
+            {ui.toast.actionLabel}
+          </button>
+        {/if}
+      </div>
+    {/if}
+    {#if pastFirstScreen && long && active?.doc}
+      <button class="btn totop" onclick={() => docView?.toTop()}>
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 12 12"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          aria-hidden="true"
+        >
+          <path d="M6 10V2M2.5 5.5 6 2l3.5 3.5" />
+        </svg>Back to top
+      </button>
+    {/if}
+  </div>
+</div>

@@ -1,0 +1,330 @@
+/**
+ * The typed bridge between the renderer and the main process. The preload exposes exactly this object as
+ * `window.lectern`; the renderer has no other way to reach the filesystem or Electron.
+ */
+import type { ReaderPrefs, Theme } from '@lectern/renderer-core/themes';
+import type { WikiListingEntry } from '@lectern/renderer-core/wiki';
+
+export interface DocumentFile {
+  /** Absolute path with forward slashes. */
+  readonly path: string;
+  readonly text: string;
+  readonly mtimeMs: number;
+  /** Set when the file was not valid UTF-8 and was decoded as Windows-1252 instead. */
+  readonly encoding?: 'windows-1252';
+}
+
+export type ReadResult =
+  | { readonly ok: true; readonly file: DocumentFile }
+  | { readonly ok: false; readonly error: string; readonly outside?: boolean };
+
+export interface AppInfo {
+  readonly platform: 'darwin' | 'win32' | 'linux';
+  /** Home folder with forward slashes, for `~/…` breadcrumbs. */
+  readonly homeDir: string;
+  readonly version: string;
+}
+
+/** Files around a single open document, so links can be checked without a wiki. */
+export interface FolderContext {
+  /** The folder the listing is relative to (the document's folder), forward slashes. */
+  readonly root: string;
+  /** Relative paths, forward slashes. */
+  readonly files: readonly string[];
+  /** False when the listing hit its size or depth limit; unknown targets must not be called broken. */
+  readonly complete: boolean;
+}
+
+/** Something to open: a Markdown file (single-file view) or a folder (wiki view). */
+export interface OpenTarget {
+  /** Absolute path, forward slashes. */
+  readonly path: string;
+  readonly kind: 'file' | 'folder';
+  /** For a folder: the page to show instead of the wiki's first page (tab drag-out). */
+  readonly page?: string;
+}
+
+/** Everything the renderer needs to show a wiki: its listing (for the tree and link checks) and `.order` files. */
+export interface WikiSnapshot {
+  /** Absolute root, forward slashes. */
+  readonly root: string;
+  readonly title: string;
+  readonly listing: readonly WikiListingEntry[];
+  /** Folder (root-relative, '' for the root) → `.order` file text. */
+  readonly orders: Readonly<Record<string, string>>;
+  /** True when pages may be missing: the scan hit its page or folder limit, or a folder was unreadable. */
+  readonly truncated: boolean;
+  /** True when non-Markdown files were left out, so links to them cannot be checked. Pages are complete. */
+  readonly filesTruncated: boolean;
+  /** Hidden folders were scanned ("Show Hidden Folders"); the tree shows them too. */
+  readonly showHidden: boolean;
+}
+
+export interface SearchResult {
+  readonly kind: 'page' | 'heading' | 'text';
+  /** Absolute path of the page. */
+  readonly path: string;
+  /** Title of the page the result belongs to. */
+  readonly title: string;
+  /** The row's text: the page title, the heading, or a snippet of body text. */
+  readonly text: string;
+  /** Heading id to scroll to, for heading results. */
+  readonly anchor?: string;
+  /** Where the result lives: the folder for a page, the page for a heading or text. */
+  readonly where: string;
+  /** Start and length of the match within `text`, for highlighting. Absent for fuzzy matches. */
+  readonly hit?: readonly [number, number];
+  readonly fuzzy?: boolean;
+}
+
+export interface SearchResponse {
+  readonly results: readonly SearchResult[];
+  /** The index is still being built, so results may be missing pages. */
+  readonly indexing: boolean;
+  /** The wiki is larger than the scan or index budgets, so search does not cover every page. */
+  readonly incomplete: boolean;
+}
+
+export interface RecentItem {
+  readonly path: string;
+  readonly kind: 'file' | 'folder';
+  readonly title: string;
+  readonly at: number;
+}
+
+export type FsEventKind = 'change' | 'unlink' | 'add';
+
+export interface FsEvent {
+  /** Absolute path, forward slashes. */
+  readonly path: string;
+  readonly kind: FsEventKind;
+}
+
+/** A theme the user can pick, with any problems found while parsing it. */
+export interface ThemeEntry extends Theme {
+  readonly warnings: readonly string[];
+  /** Absolute path of the theme file, for user themes. */
+  readonly file?: string;
+}
+
+/** User-editable settings, stored as `settings.json` in the app's user-data folder. */
+export interface Settings {
+  /** Command for "Open in editor", for example `code` or `subl -w`. Null uses the system's default text editor. */
+  readonly editorCommand: string | null;
+  /** Load http(s) images in documents. Off by default. */
+  readonly loadRemoteImages: boolean;
+  /** Scan and show hidden folders (`.github`, `.claude`…) in opened folders. Off by default. */
+  readonly showHiddenFolders: boolean;
+}
+
+/** App state the user does not edit by hand: the chosen theme and reader overrides per theme. */
+export interface PersistedState {
+  readonly theme: string;
+  readonly reader: Readonly<Record<string, ReaderPrefs>>;
+  /** Most recent first. Files are pages or single files; folders are wikis. */
+  readonly recent: readonly RecentItem[];
+  /** Wikis pinned to the start screen, in the order they were pinned. */
+  readonly pinned: readonly PinnedItem[];
+  /** Bookmarked pages, in the order they were bookmarked. */
+  readonly bookmarks: readonly BookmarkItem[];
+  /** Per-wiki theme overrides: wiki root → theme id. */
+  readonly wikiTheme: Readonly<Record<string, string>>;
+}
+
+export interface PinnedItem {
+  readonly path: string;
+  readonly title: string;
+}
+
+/** A bookmarked page: a page of a wiki, or a single file. */
+export interface BookmarkItem {
+  readonly path: string;
+  readonly title: string;
+  /** The wiki the page belongs to; null for a single file. Reopening opens the wiki at this page. */
+  readonly wikiRoot: string | null;
+  /** The group heading on the start screen: the wiki's title, or the file's folder name. */
+  readonly folderTitle: string;
+}
+
+export type MenuCommand =
+  | 'open-file'
+  | 'open-folder'
+  | 'new-tab'
+  | 'close-tab'
+  | 'next-tab'
+  | 'prev-tab'
+  | 'back'
+  | 'forward'
+  | 'next-heading'
+  | 'prev-heading'
+  | 'toggle-sidebar'
+  | 'theme-panel'
+  | 'text-bigger'
+  | 'text-smaller'
+  | 'text-reset'
+  | 'reload'
+  | 'open-in-editor'
+  | 'toggle-bookmark'
+  | 'quick-open'
+  | 'focus-mode'
+  | 'find';
+
+export type Unsubscribe = () => void;
+
+export interface LecternApi {
+  /** Platform, for chrome differences (traffic lights vs. window buttons, shortcut labels). */
+  readonly platform: 'darwin' | 'win32' | 'linux';
+  appInfo(): Promise<AppInfo>;
+
+  /** Files and folders waiting to open in this window (command line, Finder, a second launch, the menu). */
+  takePendingPaths(): Promise<OpenTarget[]>;
+  onOpenPaths(cb: (targets: OpenTarget[]) => void): Unsubscribe;
+  /** Show the Open dialog. Returns the chosen Markdown files, already granted. */
+  openFileDialog(): Promise<string[]>;
+  /** Show the Open Folder dialog. Returns the chosen folder, already granted, or nothing. */
+  openFolderDialog(): Promise<OpenTarget[]>;
+  /** Show the Open dialog to find a moved file. Returns its path, or null. */
+  locateFile(previousPath: string): Promise<string | null>;
+  /** Targets for files and folders dropped on the window. Only Markdown files and folders are accepted. */
+  openDropped(files: readonly File[]): Promise<OpenTarget[]>;
+
+  /** Scan a granted folder as a wiki and start watching it for this window. */
+  wikiOpen(root: string): Promise<WikiSnapshot | null>;
+  /** Stop watching a wiki for this window (when its last tab closes). */
+  wikiClose(root: string): void;
+  /** The wiki's tree changed on disk (pages or `.order` files added, removed or renamed). */
+  onWikiUpdate(cb: (snapshot: WikiSnapshot) => void): Unsubscribe;
+  /** Quick-open search across a wiki's pages, headings and text. */
+  search(root: string, query: string): Promise<SearchResponse>;
+  /** Remember an opened file or wiki for the start screen and quick open. */
+  noteRecent(item: Omit<RecentItem, 'at'>): void;
+  forgetRecent(path: string): void;
+  /** Reopen an item from the recent, pinned or bookmarks list (grants it again in a new session). */
+  openKnown(path: string): Promise<OpenTarget[]>;
+  pin(item: PinnedItem): void;
+  unpin(path: string): void;
+  /** Bookmark a page that is open in this session. */
+  bookmark(item: BookmarkItem): void;
+  unbookmark(path: string): void;
+
+  /** Copy a theme into a new user JSON theme. Returns the new theme's id. */
+  duplicateTheme(id: string): Promise<string | null>;
+  /** Change one token of a user theme on disk (JSON rewritten, CSS edited in place). */
+  setThemeToken(id: string, token: string, value: string): Promise<{ ok: boolean; error?: string }>;
+  /** Open a user theme's file in the editor. */
+  openThemeFile(id: string): Promise<void>;
+  /** Use a theme for one wiki only, or clear the override with null. */
+  setWikiTheme(root: string, id: string | null): Promise<void>;
+
+  /** Move a tab into a new window at a screen position (tab drag-out). */
+  detachTab(target: OpenTarget, screenX: number, screenY: number): void;
+  /** Focus mode on macOS hides the traffic lights until the top bar is revealed. */
+  setWindowButtonsVisible(visible: boolean): void;
+
+  /** Read a Markdown document. Only paths under folders the user opened are allowed. */
+  readDocument(path: string): Promise<ReadResult>;
+  /** List the files around a document, for link checking. */
+  folderContext(path: string): Promise<FolderContext>;
+  watch(path: string): void;
+  unwatch(path: string): void;
+  onFsEvent(cb: (event: FsEvent) => void): Unsubscribe;
+  /** URL the renderer may use to load a local image under a granted folder. */
+  assetUrl(path: string): string;
+  /** Let this window load http(s) images (the document's "Load images" action). */
+  allowRemoteImages(): Promise<void>;
+
+  /** Open an http(s) URL in the default browser. Any other scheme is refused. */
+  openExternal(url: string): Promise<boolean>;
+  openInEditor(path: string): Promise<{ ok: boolean; error?: string }>;
+
+  getSettings(): Promise<Settings>;
+  onSettings(cb: (settings: Settings) => void): Unsubscribe;
+  openSettingsFile(): Promise<void>;
+  getState(): Promise<PersistedState>;
+  onState(cb: (state: PersistedState) => void): Unsubscribe;
+  setTheme(id: string): Promise<void>;
+  setReader(themeId: string, prefs: ReaderPrefs): Promise<void>;
+  listThemes(): Promise<ThemeEntry[]>;
+  onThemes(cb: (themes: ThemeEntry[]) => void): Unsubscribe;
+  openThemesFolder(): Promise<void>;
+
+  onMenu(cb: (command: MenuCommand) => void): Unsubscribe;
+  readonly win: {
+    minimize(): void;
+    toggleMaximize(): void;
+    close(): void;
+    /** Show the application menu (Windows menu button). */
+    popupMenu(x: number, y: number): void;
+    onMaximized(cb: (maximized: boolean) => void): Unsubscribe;
+  };
+}
+
+/** IPC channel names, shared by main and preload so they cannot drift. */
+export const IPC = {
+  appInfo: 'lectern:app-info',
+  takePendingPaths: 'lectern:take-pending-paths',
+  openPaths: 'lectern:open-paths',
+  openFileDialog: 'lectern:open-file-dialog',
+  openFolderDialog: 'lectern:open-folder-dialog',
+  wikiOpen: 'lectern:wiki-open',
+  wikiClose: 'lectern:wiki-close',
+  wikiUpdate: 'lectern:wiki-update',
+  search: 'lectern:search',
+  noteRecent: 'lectern:note-recent',
+  forgetRecent: 'lectern:forget-recent',
+  openKnown: 'lectern:open-known',
+  pin: 'lectern:pin',
+  unpin: 'lectern:unpin',
+  bookmark: 'lectern:bookmark',
+  unbookmark: 'lectern:unbookmark',
+  duplicateTheme: 'lectern:duplicate-theme',
+  setThemeToken: 'lectern:set-theme-token',
+  openThemeFile: 'lectern:open-theme-file',
+  setWikiTheme: 'lectern:set-wiki-theme',
+  detachTab: 'lectern:detach-tab',
+  setWindowButtons: 'lectern:set-window-buttons',
+  locateFile: 'lectern:locate-file',
+  openDropped: 'lectern:open-dropped',
+  readDocument: 'lectern:read-document',
+  folderContext: 'lectern:folder-context',
+  watch: 'lectern:watch',
+  unwatch: 'lectern:unwatch',
+  fsEvent: 'lectern:fs-event',
+  allowRemoteImages: 'lectern:allow-remote-images',
+  openExternal: 'lectern:open-external',
+  openInEditor: 'lectern:open-in-editor',
+  getSettings: 'lectern:get-settings',
+  settings: 'lectern:settings',
+  openSettingsFile: 'lectern:open-settings-file',
+  getState: 'lectern:get-state',
+  state: 'lectern:state',
+  setTheme: 'lectern:set-theme',
+  setReader: 'lectern:set-reader',
+  listThemes: 'lectern:list-themes',
+  themes: 'lectern:themes',
+  openThemesFolder: 'lectern:open-themes-folder',
+  menu: 'lectern:menu',
+  winMinimize: 'lectern:win-minimize',
+  winToggleMaximize: 'lectern:win-toggle-maximize',
+  winClose: 'lectern:win-close',
+  winPopupMenu: 'lectern:win-popup-menu',
+  winMaximized: 'lectern:win-maximized',
+} as const;
+
+/** Custom scheme serving the app's own renderer files in production. */
+export const APP_SCHEME = 'lectern';
+/** Custom scheme serving local images and attachments from granted folders. */
+export const ASSET_SCHEME = 'lectern-asset';
+
+/**
+ * Build a `lectern-asset:` URL for an absolute path (forward slashes). Shared by preload and main so the
+ * encoding and decoding always agree. Windows `C:/x` becomes `lectern-asset://local/C:/x`.
+ */
+export function toAssetUrl(absPath: string): string {
+  const p = absPath.replace(/\\/g, '/');
+  const withSlash = p.startsWith('/') ? p : `/${p}`;
+  return `${ASSET_SCHEME}://local${withSlash.split('/').map(encodeURIComponent).join('/').replace(/%3A/g, ':')}`;
+}
+
+/** One list of Markdown extensions, shared with renderer-core's wiki logic. */
+export { MARKDOWN_FILE } from '@lectern/renderer-core/wiki';

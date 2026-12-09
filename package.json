@@ -1,0 +1,69 @@
+{
+  "name": "markdown-lectern",
+  "productName": "Markdown Lectern",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A read-only Markdown and Azure DevOps wiki viewer.",
+  "license": "MIT",
+  "author": {
+    "name": "Kevin Cress"
+  },
+  "main": ".vite/build/main.cjs",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "electron-forge start --",
+    "package": "electron-forge package",
+    "make": "electron-forge make",
+    "make:release": "node scripts/make-release.mjs",
+    "test": "vitest run && npm run test --workspace @lectern/renderer-core",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p packages/renderer-core/tsconfig.json && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test:e2e": "electron-forge package && playwright test",
+    "icons": "node scripts/make-icons.mjs"
+  },
+  "devDependencies": {
+    "@electron-forge/cli": "^8.0.1",
+    "@electron-forge/maker-dmg": "^8.0.1",
+    "@electron-forge/maker-squirrel": "^8.0.1",
+    "@electron-forge/maker-zip": "^8.0.1",
+    "@electron-forge/plugin-auto-unpack-natives": "^8.0.1",
+    "@electron-forge/plugin-fuses": "^8.0.1",
+    "@electron-forge/plugin-vite": "^8.0.1",
+    "@electron/fuses": "^2.1.3",
+    "@eslint/js": "^10.0.1",
+    "@fontsource-variable/fraunces": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/newsreader": "^5.3.1",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@playwright/test": "^1.65.2",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tsconfig/svelte": "^5.0.9",
+    "@types/cross-spawn": "^6.0.6",
+    "@types/node": "^26.6.11",
+    "electron": "45.7.0",
+    "eslint": "^10.16.0",
+    "eslint-plugin-svelte": "^3.24.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "prettier-plugin-svelte": "^4.2.0",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "chokidar": "^6.0.0",
+    "cross-spawn": "^7.1.2",
+    "mermaid": "^12.4.1",
+    "minisearch": "^7.2.0"
+  }
+}

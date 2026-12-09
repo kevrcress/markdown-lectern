@@ -1,0 +1,428 @@
+# Markdown Lectern
+
+<img src="build/icon-1024.png" alt="Markdown Lectern icon: an open book on a lectern" width="128">
+
+A read-only Markdown viewer for macOS and Windows. Open a single `.md` file, or open a documentation folder (including an Azure DevOps wiki) and browse it like a docs site. Lectern never writes to your documents.
+
+- Single files and wiki folders, in tabs; a tab drags out into its own window
+- Live reload that keeps your place, highlights what changed, and survives files being moved or deleted
+- Page tree that follows Azure DevOps `.order` files, folder/page pairs and encoded file names
+- Quick open (⌘K / Ctrl+K) over page titles, headings and full text
+- Three built-in themes plus your own themes as JSON or CSS files, hot-reloaded, with an in-app editor
+- Syntax highlighting, Mermaid diagrams, GitHub alerts, task lists, footnotes, front matter, `[[_TOC_]]`
+- Sandboxed renderer, sanitized HTML, no network access unless you allow remote images
+
+The design (layout, tokens, components, interactions) lives in [`docs/design/HANDOFF.md`](docs/design/HANDOFF.md).
+
+## Contents
+
+- [Using Markdown Lectern](#using-markdown-lectern)
+- [Building from source](#building-from-source)
+- [Building installers](#building-installers)
+- [Code signing](#code-signing)
+- [Themes](#themes)
+- [Settings](#settings)
+- [Azure DevOps wikis](#azure-devops-wikis)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Security model](#security-model)
+- [Project layout](#project-layout)
+- [Testing](#testing)
+- [Known limitations](#known-limitations)
+
+## Using Markdown Lectern
+
+### Install
+
+- **macOS:** open `Markdown Lectern.dmg` and drag the app to **Applications**. Until builds are signed, macOS blocks the first launch: open **System Settings › Privacy & Security** and click **Open Anyway**.
+- **Windows:** run `Markdown-Lectern-Setup.exe`. It installs for your user account and adds Start menu and desktop shortcuts. If SmartScreen appears, click **More info › Run anyway**.
+
+#### Getting the Windows installer without building it
+
+GitHub builds the installer on every push to `main` (the [Windows installer workflow](.github/workflows/windows-installer.yml)), so a Windows machine needs neither Git nor Node:
+
+1. On GitHub, open the repository's **Actions** tab and pick **Windows installer**.
+2. Open the newest run with a green check. To build one on demand, click **Run workflow**.
+3. Under **Artifacts**, download `Markdown-Lectern-Setup-…`, unzip it and run `Markdown-Lectern-Setup.exe`.
+
+Artifacts are kept for 30 days and need you to be signed in to GitHub with access to the repository. These builds are unsigned, so SmartScreen warns as above, and a managed work PC may refuse unsigned apps.
+
+### Open a file
+
+Any of these opens a Markdown file (`.md`, `.markdown`, `.mdown`, `.mkd`) in a tab:
+
+- **File › Open…** (⌘O / Ctrl+O), or **Open file…** on the start screen
+- Drag the file onto the window, or onto the Dock icon on macOS
+- **Open With › Markdown Lectern** in Finder or Explorer. To make Lectern the default, see [File associations](#file-associations).
+- Double-click a file while Lectern runs: it opens as a new tab in the window you used last
+
+The left sidebar lists the file's headings under **On this page**. The heading you are reading is highlighted as you scroll, and clicking one jumps to it.
+
+### Open a documentation folder (wiki)
+
+Choose **File › Open Folder…** (⇧⌘O / Ctrl+Shift+O), or drag a folder onto the window. The sidebar becomes a page tree and the first page opens.
+
+- Click a page's name to open it. Click the arrow beside a folder to expand it. A page that also has sub-pages opens on its name and expands on its arrow.
+- The current page's headings appear nested under it in the tree.
+- The line above the title shows where you are: `Wiki / Folder / Page`.
+- Azure DevOps wikis work as they do in Azure DevOps: page order from `.order`, readable page names, `[[_TOC_]]`, `::: mermaid` and `/.attachments` images. See [Azure DevOps wikis](#azure-devops-wikis).
+- To keep a wiki on the start screen, click the pin next to its name at the top of the sidebar.
+
+### Find your way around
+
+- **Quick open** (⌘K / Ctrl+K, or the search button): type part of a page title, a heading or any text. Pages come first, then headings, then text matches. Press ↑ ↓ to choose and Enter to open, or ⌘ Enter / Ctrl+Enter to open in a new tab. With nothing typed it lists pages you opened recently. For a single file, it searches that file's headings and your recent files.
+- **Find in page** (⌘F / Ctrl+F): highlights every match in the document. Enter goes to the next match, Shift+Enter to the previous one, Esc closes the bar.
+- **Links** between pages open in place. Hold ⌘ / Ctrl to open them in a new tab. **Back** and **Forward** (⌘[ ⌘] / Alt+← Alt+→) work like a browser.
+- Links to websites open in your browser. Links to anything else (scripts, local programs) do nothing.
+- A link with a wavy underline points to a page that does not exist. Click it to see where it points, and to search for similar pages.
+- **Next / previous heading** (⌥↓ ⌥↑ / Alt+↓ Alt+↑) steps through the document. **Back to top** appears on long documents.
+- **Bookmarks** (⌘D / Ctrl+D, or the bookmark button in the top bar) keep pages you come back to. They are listed on the start screen, grouped under the wiki or folder they belong to, and an open wiki shows its own bookmarks at the top of the sidebar, above the page tree. Opening a bookmark from the start screen opens its wiki at that page.
+
+### Tabs and windows
+
+- **New tab** (⌘T / Ctrl+T) shows the start screen. **Close tab** is ⌘W / Ctrl+W, and closing the last tab leaves the start screen.
+- Drag a tab out of the window to give it a window of its own. **New window** is ⌘N / Ctrl+N.
+- The start screen lists pinned wikis and recent files and folders. Hover over an item to pin it or remove it from the list.
+
+### Reading while you edit
+
+Lectern watches what you open. Save the file in your editor and the page updates in place without losing your position. The **Reloaded from disk** message offers **Show change**, which scrolls to the first changed section and highlights it.
+
+- **Open in editor** (⌘E / Ctrl+E, or the button in the top bar) opens the file in your text editor. Set your editor in [Settings](#settings).
+- **Reload from disk** (⌘R / Ctrl+R) re-reads the file.
+- If the file is moved or deleted, its tab is struck through and a banner offers **Locate file…** or **Close tab**. The last version stays readable, and the banner clears by itself if the file comes back.
+
+### Images
+
+Pictures stored with your documents show normally. A missing picture shows a dashed box with its path and description.
+
+Pictures from the internet are not loaded by default, so a document cannot tell anyone you opened it. Each one shows a placeholder with **Load images**, which loads them for that window. To always load them, turn on **View › Load Remote Images**.
+
+### Change how documents look
+
+Click the theme button in the top bar (it shows the theme's name), or press ⌘, / Ctrl+,.
+
+- **Presets:** Paper, Late Night and Broadsheet, plus any themes you add.
+- **Reading:** content width, text size, body font, and the colours used for code. Each theme remembers its own choices. ⌘+ / ⌘− / ⌘0 (Ctrl++ / Ctrl+− / Ctrl+0) change the text size too.
+- **Colors:** click any colour to change it. Changing a preset makes an editable copy first, so the presets never change.
+- In a wiki, **Use this theme only for “…”** gives that wiki its own look.
+
+To share themes or write them by hand, see [Themes](#themes).
+
+### Focus mode and small windows
+
+- **Focus mode** (⌘. / Ctrl+.) hides the sidebar and fades the top bar until you move the pointer to the top of the window.
+- **Toggle sidebar** (⌘\ / Ctrl+\) hides or shows the sidebar.
+- In a narrow window the sidebar slides over the page. Press Esc or click outside it to close it.
+
+## Building from source
+
+Requirements: Node.js 22 or later and npm.
+
+```bash
+npm install
+npm start
+```
+
+In development, `npm start` with no arguments opens `fixtures/rendering-sample.md`. Pass a file or a folder after `--` to open it instead:
+
+```bash
+npm start -- ~/notes/todo.md
+```
+
+```bash
+npm start -- fixtures/sample-wiki
+```
+
+| Script                 | What it does                                                        |
+| ---------------------- | ------------------------------------------------------------------- |
+| `npm start`            | Run the app with hot reload for the renderer                        |
+| `npm test`             | Unit tests: app helpers and `renderer-core` (Vitest)                |
+| `npm run test:e2e`     | Build the app, then run the Playwright smoke test against it        |
+| `npm run typecheck`    | `tsc` for the app and `renderer-core`, plus `svelte-check`          |
+| `npm run lint`         | ESLint and Prettier check                                           |
+| `npm run format`       | Prettier write                                                      |
+| `npm run package`      | Build an unpacked app in `out/`                                     |
+| `npm run make`         | Build installers in `out/make/`                                     |
+| `npm run make:release` | Build installers for publishing; fails unless signing is configured |
+| `npm run icons`        | Rebuild the app icons from `build/icon.svg` (macOS only)            |
+
+### Quick test with a single file
+
+1. Install dependencies once: `npm install`.
+2. Make a test file anywhere, for example:
+
+   ````bash
+   printf '# Hello\n\nSome **bold** text.\n\n## A section\n\n- [ ] a task\n\n```js\nconsole.log(1)\n```\n' > /tmp/hello.md
+   ````
+
+3. Open it in the development build:
+
+   ```bash
+   npm start -- /tmp/hello.md
+   ```
+
+4. Edit `/tmp/hello.md` in any editor and save. The window reloads in place and offers **Show change**.
+
+To try the built app instead of the development build, package it once and open the file with it:
+
+```bash
+npm run package
+```
+
+```bash
+open -a "$PWD/out/Markdown Lectern-darwin-arm64/Markdown Lectern.app" /tmp/hello.md
+```
+
+## Building installers
+
+`npm run make` builds installers for the platform you run it on.
+
+| Platform | Output in `out/make/`                                                            | Maker                                                    |
+| -------- | -------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| macOS    | `Markdown Lectern.dmg`, and a `.zip` of the app                                  | `@electron-forge/maker-dmg`, `@electron-forge/maker-zip` |
+| Windows  | `squirrel.windows/x64/Markdown-Lectern-Setup.exe` (plus `RELEASES` and `.nupkg`) | `@electron-forge/maker-squirrel`                         |
+
+Build the Windows installer on Windows. Cross-building Squirrel installers from macOS needs Wine and Mono and is not supported here. `.github/workflows/windows-installer.yml` does it on a `windows-latest` runner for every push to `main`, every pull request and on demand, and uploads `Markdown-Lectern-Setup.exe` as a run artifact (see [Getting the Windows installer without building it](#getting-the-windows-installer-without-building-it)).
+
+### File associations
+
+- **macOS:** the app declares `.md`, `.markdown`, `.mdown` and `.mkd` in its `Info.plist` as a viewer with "Alternate" rank. It appears under **Open With** and never takes over the default app. To make it the default, choose a Markdown file in Finder, open **Get Info**, pick Markdown Lectern under **Open with**, then **Change All…**.
+- **Windows:** the installer's Squirrel hooks (`handleSquirrelEvent` in `src/main/squirrel.ts`) register the app for `.md` and `.markdown` under the current user and add it to **Open with**. Windows lets only the user choose the default app: **Settings › Apps › Default apps**. Uninstalling removes the registration.
+
+Double-clicking a file while the app runs opens it as a tab in the running window (single-instance lock; macOS `open-file`, Windows command-line hand-off).
+
+## Code signing
+
+Signing is not configured yet. Every signing step in `forge.config.mts` switches on by itself when its environment variables are set, so unsigned builds keep working until certificates exist.
+
+| Platform           | Variables                                                                      | Effect                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| macOS signing      | `APPLE_SIGN_IDENTITY`                                                          | Signs with that Developer ID identity, hardened runtime, `build/entitlements.mac.plist` |
+| macOS notarization | `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` (needs signing too) | Notarizes with `notarytool` during `npm run make`                                       |
+| Windows signing    | `WINDOWS_CERTIFICATE_FILE` (a `.pfx`), `WINDOWS_CERTIFICATE_PASSWORD`          | Signs the app and the Squirrel installer                                                |
+
+Example for a signed and notarized macOS build:
+
+```bash
+APPLE_SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID1234)" \
+APPLE_ID="you@example.com" \
+APPLE_APP_SPECIFIC_PASSWORD="abcd-efgh-ijkl-mnop" \
+APPLE_TEAM_ID="TEAMID1234" \
+npm run make:release
+```
+
+Publish only builds from `npm run make:release`. It refuses to build when any of this platform's signing variables is missing, then verifies what it built, including the app inside every DMG and ZIP it will hand you (`codesign --verify --deep --strict` and Gatekeeper's `spctl --assess` on macOS, Authenticode status on Windows), and fails if any check does not pass. A future CI publish job must run `make:release`, never `make`. `npm run make` stays available for unsigned local builds.
+
+Keep these values in your shell or CI secrets, never in the repository. The entitlements file requests only `com.apple.security.cs.allow-jit`, which Electron's JavaScript engine needs under the hardened runtime.
+
+Until the app is signed, macOS blocks the first launch: open **System Settings › Privacy & Security** and click **Open Anyway** next to the message about Markdown Lectern. Windows SmartScreen shows "Windows protected your PC": click **More info › Run anyway**.
+
+## Themes
+
+A theme is one set of tokens: colours, fonts and reading sizes. Three presets ship with the app: Paper (the default), Late Night and Broadsheet. Their values match the design handoff and live in `packages/renderer-core/src/themes/presets.ts`.
+
+### Where user themes live
+
+Put theme files in the `themes` folder inside the app's data folder. **File › Open Themes Folder** opens it.
+
+| Platform | Themes folder                                            |
+| -------- | -------------------------------------------------------- |
+| macOS    | `~/Library/Application Support/Markdown Lectern/themes/` |
+| Windows  | `%APPDATA%\Markdown Lectern\themes\`                     |
+
+The folder is watched. Adding, editing or deleting a file updates every open window straight away. Pick a theme from the theme button in the top bar (⌘, / Ctrl+,).
+
+### JSON themes
+
+```json
+{
+  "name": "Solarized Light",
+  "base": "paper",
+  "tokens": {
+    "bg": "#FDF6E3",
+    "text": "#3B4E55",
+    "heading": "#073642",
+    "accent": "#1D6FA5",
+    "link": "#1D6FA5"
+  },
+  "reader": { "font": "serif" }
+}
+```
+
+- `name`: shown in the theme panel. Defaults to the file name.
+- `base`: `paper`, `night` or `broadsheet`. Every token you leave out comes from this preset. Defaults to `paper`.
+- `tokens`: any of the tokens below, with or without the leading `--`.
+- `reader` (optional): default reading options for this theme: `width` (`narrow`, `std`, `wide`), `size` (`s`, `m`, `l`), `font` (`theme`, `sans`, `serif`), `code` (`match`, `paper`, `night`, `broadsheet`).
+
+### CSS themes
+
+```css
+/* @name Terminal */
+/* @base night */
+.terminal {
+  --bg: #0d1117;
+  --text: #c9d1d9;
+  --accent: #3fb950;
+  --font-body: 'JetBrains Mono', ui-monospace, monospace;
+}
+```
+
+Every `--token: value` declaration in the file is read, whatever selector it sits in. The `@name` and `@base` comments work like `name` and `base` in JSON. Other CSS rules are ignored, so a theme only ever changes tokens and cannot restyle the app's chrome.
+
+Full examples: [`docs/themes/solarized-light.json`](docs/themes/solarized-light.json) and [`docs/themes/terminal.css`](docs/themes/terminal.css). Copy either into your themes folder to try it.
+
+### Tokens
+
+| Token                                                         | Used for                                                                                     |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `bg`, `surface`, `surface-2`                                  | Page background, rail and panels, selected rows and hover                                    |
+| `text`, `heading`, `muted`                                    | Body text, headings, secondary text                                                          |
+| `accent`, `on-accent`                                         | Active items, primary buttons, focus rings; text on the accent colour                        |
+| `link`                                                        | Links in documents                                                                           |
+| `border`, `border-strong`                                     | Dividers; control and table borders                                                          |
+| `inline-code-bg`                                              | Background of `inline code`                                                                  |
+| `code-bg`, `code-text`, `code-border`                         | Code blocks                                                                                  |
+| `syn-keyword`, `syn-string`, `syn-comment`, `syn-flag`        | Syntax highlighting (keywords and commands; strings; comments; flags, numbers and constants) |
+| `note-bg`, `note-border`, `note-text`                         | Note, tip and important callouts                                                             |
+| `warn-bg`, `warn-border`, `warn-text`                         | Warning and caution callouts, broken links, the moved-file banner                            |
+| `font-body`, `font-heading`, `font-mono`                      | Document fonts (the app chrome always uses the system font)                                  |
+| `base-size`, `line-height`, `content-width`, `heading-weight` | Reading size, spacing, measure and heading weight                                            |
+| `shadow`                                                      | Shadow under popovers, the drawer and toasts                                                 |
+
+Fonts bundled with the app: Inter, IBM Plex Sans, Newsreader, Fraunces and JetBrains Mono. Any other font name falls back to the next font in your list, so end every font stack with a generic family (`sans-serif`, `serif`, `monospace`).
+
+### Rules
+
+- A missing token falls back to the theme's `base` preset, then to Paper.
+- Unknown token names are ignored. Values containing `;`, `{`, `}`, `<`, `>`, `url(`, `@import` or backslashes are rejected and fall back. The theme panel lists these warnings for the active theme.
+- A JSON file that does not parse still appears in the panel, as Paper, with the error, so you can find and fix it.
+- Keep every text colour at a contrast ratio of at least 4.5:1 against its background, as the presets do. The example themes are checked against that bar in `packages/renderer-core/test/example-themes.test.ts`.
+
+### Editing in the app
+
+The theme panel has three sections:
+
+- **Presets** and your themes, to switch theme
+- **Reading**: content width, text size, body font and code theme. These are stored per theme.
+- **Colors**: one row per colour token. Click a row to open the colour picker.
+
+Presets never change. Changing a preset's colour first saves an editable copy ("Paper copy") in your themes folder and switches to it. **Duplicate as custom theme** does the same without changing anything. In a user theme, the panel saves colours straight to its file: a JSON theme is rewritten with the new value, and a CSS theme has just that one declaration edited in place.
+
+In a wiki, **Use this theme only for “…”** gives that wiki its own theme. Every other window and file keeps the global theme.
+
+## Settings
+
+`settings.json` sits next to the `themes` folder. **Open Settings File** (in the app menu on macOS, the File menu on Windows) opens it. Changes apply as soon as you save.
+
+```json
+{
+  "editorCommand": null,
+  "loadRemoteImages": false,
+  "showHiddenFolders": false
+}
+```
+
+| Key                 | Default | Meaning                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `editorCommand`     | `null`  | Command for **Open in editor** (⌘E). The file path is appended. Examples: `"code"`, `"code --reuse-window"`, `"subl -w"`, `"\"C:\\Program Files\\Notepad++\\notepad++.exe\""`. With `null`, macOS opens the default text editor (`open -t`) and Windows opens the app you chose for `.txt` files, falling back to Notepad. On Windows, `.cmd` launchers such as VS Code's `code` work too. |
+| `loadRemoteImages`  | `false` | Load `http(s)` images in documents. Also toggled by **View › Load Remote Images**. When off, each remote image shows a placeholder with a **Load images** button for that window.                                                                                                                                                                                                          |
+| `showHiddenFolders` | `false` | Scan and show hidden folders such as `.github` or `.claude` in opened folders. Also toggled by **View › Show Hidden Folders**; open folders update at once. `.git`, `.svn`, `.hg` and `.attachments` stay out of the tree either way.                                                                                                                                                      |
+
+## Azure DevOps wikis
+
+Open the wiki's folder (the repository folder that holds the top-level `.md` files and `.order`). Lectern follows Azure DevOps conventions:
+
+- **Order:** each folder's `.order` file lists page names in order. Pages it does not list follow alphabetically.
+- **Folder/page pairs:** `Runbooks.md` next to a `Runbooks/` folder is one tree item. Click its name to open the page, click the chevron to expand it.
+- **Names:** hyphens in file names show as spaces, and `%XX` escapes are decoded, so `On%2Dcall-handbook.md` shows as "On-call handbook". A name that already contains spaces is treated as a title and keeps its hyphens.
+- **`[[_TOC_]]`** renders as a contents block built from the page's headings.
+- **`::: mermaid`** blocks render the same as fenced ` ```mermaid ` blocks.
+- **Links** resolve relative to the current page or from the wiki root (`/Runbooks/Deploying-a-service`), with or without `.md`, URL-encoded or not, and case-insensitively by page title.
+- **Attachments:** images and links under `/.attachments/` resolve from the wiki root. `.attachments/x.png` written relative to a nested page also falls back to the root.
+- **Broken links** get a wavy underline. Click one for a popover with the target and a search action. A link to a heading that does not exist opens the page at the top with a notice.
+
+Folders with no Markdown in them are left out of the tree. Hidden folders (`.github`, `.claude`…) are left out too, unless you turn on **View › Show Hidden Folders**. Version-control folders (`.git`, `.svn`, `.hg`) and dependency and build folders (`node_modules`, `bin`, `obj`, `target`, `__pycache__`, `venv`, `bower_components`) are never scanned, so you can open a folder holding many repositories.
+
+A scan lists up to 20,000 Markdown pages, breadth-first, so every top-level folder appears before any one folder's depths. Only Markdown files count towards that limit. Folders (up to 50,000) and other files such as images (up to 50,000) have their own limits: other files are listed only so links and images to them can be checked, and running out of room for them never hides a page. If pages had to be left out, the app says so.
+
+## Keyboard shortcuts
+
+| Action                             | macOS        | Windows                   |
+| ---------------------------------- | ------------ | ------------------------- |
+| Open file                          | ⌘O           | Ctrl+O                    |
+| Open folder                        | ⇧⌘O          | Ctrl+Shift+O              |
+| Quick open (pages, headings, text) | ⌘K           | Ctrl+K                    |
+| Find in page                       | ⌘F           | Ctrl+F                    |
+| Toggle sidebar                     | ⌘\           | Ctrl+\                    |
+| Focus mode                         | ⌘.           | Ctrl+.                    |
+| Open in editor                     | ⌘E           | Ctrl+E                    |
+| Bookmark page (or remove bookmark) | ⌘D           | Ctrl+D                    |
+| Theme panel                        | ⌘,           | Ctrl+,                    |
+| Next / previous heading            | ⌥↓ / ⌥↑      | Alt+↓ / Alt+↑             |
+| Back / forward                     | ⌘[ / ⌘]      | Alt+← / Alt+→             |
+| New tab / close tab                | ⌘T / ⌘W      | Ctrl+T / Ctrl+W           |
+| Next / previous tab                | ⌃Tab / ⌃⇧Tab | Ctrl+Tab / Ctrl+Shift+Tab |
+| New window                         | ⌘N           | Ctrl+N                    |
+| Text size up / down / reset        | ⌘+ / ⌘− / ⌘0 | Ctrl++ / Ctrl+− / Ctrl+0  |
+| Reload from disk                   | ⌘R           | Ctrl+R                    |
+
+In the page tree, ↑ and ↓ move between rows, → expands, ← collapses or moves to the parent. In the tab bar, ← and → switch tabs. On Windows, pressing Alt on its own opens the menu.
+
+## Security model
+
+Documents are untrusted input.
+
+- **Renderer isolation:** `contextIsolation`, `sandbox` and no `nodeIntegration`. The page reaches the main process only through the typed `window.lectern` bridge (`LecternApi` in `src/shared/api.ts`).
+- **Content Security Policy:** scripts only from the app itself (no inline scripts, no `eval`). Inline styles are allowed because Mermaid writes `<style>` into its SVG. See `contentSecurityPolicy` in `src/shared/csp.ts`.
+- **Sanitizing:** all rendered HTML goes through DOMPurify. Scripts, event handlers, iframes, forms, `<style>` and `style` attributes are removed, as are `popover`, `popovertarget`, `command`, `commandfor` and `inert`, which could put document content above the app's own UI. Raw HTML may use only the class names the renderer itself emits, so a document cannot imitate the app's own UI.
+- **Links:** nothing in a document can navigate the window. `http` and `https` links open in your browser. Every other scheme (`javascript:`, `file:`, `mailto:`…) is blocked.
+- **Files:** the renderer can read only inside folders you opened (a file's folder, or a wiki root). The check runs in the main process on the canonical path (symlinks, `..` and letter case resolved by the file system), compared exactly, so a symlink inside a wiki that points elsewhere is refused. Wiki indexing and `.order` files follow the same rule, and `.order` files, indexed pages and indexed text all have size limits. Local images come through the `lectern-asset:` protocol under the same rule.
+- **Themes:** theme token values may use only colour and arithmetic functions (`rgb()`, `oklch()`, `color-mix()`, `calc()`, `var()`…); `url()`, `image-set()` and anything else that could load a resource is rejected.
+- **Remote images:** blocked by default, both in the renderer and by a network filter in the main process.
+- **Permissions:** every permission request is denied except writing to the clipboard (code-block copy buttons).
+- **Electron fuses:** `RunAsNode`, `NODE_OPTIONS` and the inspector flags are off in packaged builds, and the app loads only from its integrity-checked `asar`.
+- **Your files stay untouched:** the app reads documents and writes only its own `settings.json`, `state.json` and themes folder.
+
+## Project layout
+
+```text
+packages/renderer-core/   Framework-free rendering library (no Electron or Node imports)
+  src/render.ts             render(markdown, context) → sanitized HTML, outline, front matter
+  src/markdown/             markdown-it setup and plugins (alerts, tasks, [[_TOC_]], ::: mermaid, code)
+  src/highlight.ts          Shiki, lazy grammars, design syntax classes
+  src/sanitize.ts           DOMPurify configuration, link and image resolution
+  src/themes/               Presets, JSON and CSS theme parsing, fallback, contrast
+  src/wiki/                 Azure DevOps names, .order, page tree, WikiIndex link resolution
+src/main/                 Electron main process: windows, menus, IPC, protocols, watching, search, store
+src/preload/              The window.lectern bridge
+src/renderer/             Svelte 5 UI (App.svelte, components/, state/, styles/)
+src/shared/               Types and constants shared by main, preload and renderer
+fixtures/                 Rendering sample, hostile HTML sample, sample Azure DevOps wiki
+e2e/                      Playwright smoke test
+docs/design/              The approved design handoff, tokens and Markdown styles
+docs/themes/              Example user themes
+build/                    App icon source (icon.svg) and generated icons, macOS entitlements
+scripts/make-icons.mjs    Builds icon.icns and icon.ico from build/icon.svg
+```
+
+`renderer-core` needs only a DOM, so it can run in a browser extension later: give `render` your own `resolveLink` and `resolveImage` functions in the `FileContext`.
+
+## Testing
+
+```bash
+npm test
+```
+
+```bash
+npm run test:e2e
+```
+
+- `packages/renderer-core/test/`: every element in the design's rendering list, hostile HTML, theme parsing and fallback, preset contrast, Azure DevOps names, tree order and link resolution against `fixtures/sample-wiki`
+- `src/**/*.test.ts`: asset URLs, granted folders, path acceptance, editor command parsing, wiki scanning and quick-open ranking
+- `e2e/smoke.spec.ts`: launches the built app against a throwaway profile (`LECTERN_USER_DATA`) and checks the wiki tree, navigation, Mermaid, external links, quick open, themes, theme editing, keyboard navigation and the narrow-window drawer
+
+## Known limitations
+
+- The Windows build (frameless chrome, menu button, Squirrel registration) has not been tested on Windows yet.
+- Links to non-Markdown local files (PDFs and similar) do nothing.
+- Printing and exporting to PDF are not designed or built.
