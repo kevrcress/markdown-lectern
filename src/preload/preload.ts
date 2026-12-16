@@ -79,6 +79,13 @@ const api: LecternApi = {
   onThemes: (cb) => subscribe<ThemeEntry[]>(IPC.themes, cb),
   openThemesFolder: () => ipcRenderer.invoke(IPC.openThemesFolder),
 
+  contextMenu: (items, x, y) => ipcRenderer.invoke(IPC.contextMenu, items, x, y),
+  copyText: (text) => ipcRenderer.send(IPC.copyText, text),
+  revealPath: (path) => ipcRenderer.invoke(IPC.revealPath, path),
+  exportPdf: (name) => ipcRenderer.invoke(IPC.exportPdf, name),
+  print: () => ipcRenderer.invoke(IPC.print),
+  showExported: (path) => ipcRenderer.send(IPC.showExported, path),
+
   onMenu: (cb) => subscribe<MenuCommand>(IPC.menu, cb),
   win: {
     minimize: () => ipcRenderer.send(IPC.winMinimize),

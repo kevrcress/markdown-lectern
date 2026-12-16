@@ -107,3 +107,14 @@ export function drawDiagrams(root: HTMLElement, scroller: HTMLElement, theme: Th
   }
   return () => observer.disconnect();
 }
+
+/**
+ * Draw every diagram in `root` for `theme` now, visible or not, one at a time (Mermaid's configuration is
+ * global). Used before printing, where diagrams below the fold would otherwise print as source.
+ */
+export async function drawAllDiagrams(root: HTMLElement, theme: Theme): Promise<void> {
+  const key = themeKey(theme);
+  for (const block of root.querySelectorAll<HTMLElement>('.mermaid')) {
+    if (block.dataset['drawn'] !== key) await draw(block, theme);
+  }
+}

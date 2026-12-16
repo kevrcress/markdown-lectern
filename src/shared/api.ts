@@ -167,7 +167,17 @@ export type MenuCommand =
   | 'toggle-bookmark'
   | 'quick-open'
   | 'focus-mode'
-  | 'find';
+  | 'find'
+  | 'print'
+  | 'export-pdf';
+
+/** One row of a native context menu. The renderer describes the menu; main shows it. */
+export type ContextMenuItem =
+  { readonly id: string; readonly label: string; readonly enabled?: boolean } | { readonly separator: true };
+
+export type ExportPdfResult =
+  | { readonly ok: true; readonly path: string }
+  | { readonly ok: false; readonly canceled?: boolean; readonly error?: string };
 
 export type Unsubscribe = () => void;
 
@@ -248,6 +258,22 @@ export interface LecternApi {
   onThemes(cb: (themes: ThemeEntry[]) => void): Unsubscribe;
   openThemesFolder(): Promise<void>;
 
+  /**
+   * Show a native context menu at (x, y) in the window. Resolves to the id of the chosen item, or null
+   * when the menu closes without a choice.
+   */
+  contextMenu(items: readonly ContextMenuItem[], x: number, y: number): Promise<string | null>;
+  /** Put text on the clipboard. */
+  copyText(text: string): void;
+  /** Show a file or folder under a granted folder in Finder or File Explorer. False if it is not there. */
+  revealPath(path: string): Promise<boolean>;
+  /** Save this window's document as a PDF where the user chooses. `name` is the suggested file name. */
+  exportPdf(name: string): Promise<ExportPdfResult>;
+  /** Show the system print dialog for this window's document. */
+  print(): Promise<void>;
+  /** Show a PDF saved by exportPdf in Finder or File Explorer. */
+  showExported(path: string): void;
+
   onMenu(cb: (command: MenuCommand) => void): Unsubscribe;
   readonly win: {
     minimize(): void;
@@ -304,6 +330,12 @@ export const IPC = {
   themes: 'lectern:themes',
   openThemesFolder: 'lectern:open-themes-folder',
   menu: 'lectern:menu',
+  contextMenu: 'lectern:context-menu',
+  copyText: 'lectern:copy-text',
+  revealPath: 'lectern:reveal-path',
+  exportPdf: 'lectern:export-pdf',
+  print: 'lectern:print',
+  showExported: 'lectern:show-exported',
   winMinimize: 'lectern:win-minimize',
   winToggleMaximize: 'lectern:win-toggle-maximize',
   winClose: 'lectern:win-close',

@@ -8,6 +8,7 @@ A read-only Markdown viewer for macOS and Windows. Open a single `.md` file, or 
 - Live reload that keeps your place, highlights what changed, and survives files being moved or deleted
 - Page tree that follows Azure DevOps `.order` files, folder/page pairs and encoded file names
 - Quick open (⌘K / Ctrl+K) over page titles, headings and full text
+- Print, or export a clean PDF that keeps headings with their text and never clips code or tables
 - Three built-in themes plus your own themes as JSON or CSS files, hot-reloaded, with an in-app editor
 - Syntax highlighting, Mermaid diagrams, GitHub alerts, task lists, footnotes, front matter, `[[_TOC_]]`
 - Sandboxed renderer, sanitized HTML, no network access unless you allow remote images
@@ -71,7 +72,7 @@ Choose **File › Open Folder…** (⇧⌘O / Ctrl+Shift+O), or drag a folder on
 
 - **Quick open** (⌘K / Ctrl+K, or the search button): type part of a page title, a heading or any text. Pages come first, then headings, then text matches. Press ↑ ↓ to choose and Enter to open, or ⌘ Enter / Ctrl+Enter to open in a new tab. With nothing typed it lists pages you opened recently. For a single file, it searches that file's headings and your recent files.
 - **Find in page** (⌘F / Ctrl+F): highlights every match in the document. Enter goes to the next match, Shift+Enter to the previous one, Esc closes the bar.
-- **Links** between pages open in place. Hold ⌘ / Ctrl to open them in a new tab. **Back** and **Forward** (⌘[ ⌘] / Alt+← Alt+→) work like a browser.
+- **Links** between pages open in place. Hold ⌘ / Ctrl to open them in a new tab. **Back** and **Forward** (the arrows in the top bar, ⌘[ ⌘] / Alt+← Alt+→, or the mouse's side buttons) work like a browser, per tab.
 - Links to websites open in your browser. Links to anything else (scripts, local programs) do nothing.
 - A link with a wavy underline points to a page that does not exist. Click it to see where it points, and to search for similar pages.
 - **Next / previous heading** (⌥↓ ⌥↑ / Alt+↓ Alt+↑) steps through the document. **Back to top** appears on long documents.
@@ -81,6 +82,7 @@ Choose **File › Open Folder…** (⇧⌘O / Ctrl+Shift+O), or drag a folder on
 
 - **New tab** (⌘T / Ctrl+T) shows the start screen. **Close tab** is ⌘W / Ctrl+W, and closing the last tab leaves the start screen.
 - Drag a tab out of the window to give it a window of its own. **New window** is ⌘N / Ctrl+N.
+- **Right-click** a tab, or a page in the sidebar, to bookmark it, **Copy Path** (the full path), **Copy Relative Path** (relative to the wiki's root folder; for a single file, its file name) or show it in Finder / File Explorer. Tabs also offer **Close Tab** and **Close Other Tabs**; sidebar pages offer **Open in New Tab**.
 - The start screen lists pinned wikis and recent files and folders. Hover over an item to pin it or remove it from the list.
 
 ### Reading while you edit
@@ -89,6 +91,7 @@ Lectern watches what you open. Save the file in your editor and the page updates
 
 - **Open in editor** (⌘E / Ctrl+E, or the button in the top bar) opens the file in your text editor. Set your editor in [Settings](#settings).
 - **Reload from disk** (⌘R / Ctrl+R) re-reads the file.
+- **Print…** (⌘P / Ctrl+P) and **Export as PDF…** (⇧⌘P / Ctrl+Shift+P) in the File menu print only the document, without the sidebar or top bar. Headings stay with the text after them; figures, diagrams, callouts and short code blocks are never split across pages; long code wraps instead of running off the edge, and table headers repeat on each page. A dark theme prints with light colours. The PDF has page numbers and a heading outline, and is saved where you choose (Lectern still never changes your documents).
 - If the file is moved or deleted, its tab is struck through and a banner offers **Locate file…** or **Close tab**. The last version stays readable, and the banner clears by itself if the file comes back.
 
 ### Images

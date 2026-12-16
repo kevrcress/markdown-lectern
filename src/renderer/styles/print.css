@@ -1,0 +1,161 @@
+/* Printing and "Export as PDF". Only the document prints: no rail, top bar, banners or overlays.
+   On screen the document lives in a fixed-height scroll box; for print every box in the chain must grow
+   with its content, or Chromium prints one screenful and clips the rest. Page-break rules keep headings
+   with what follows them, keep small blocks (figures, diagrams, callouts, table rows, short code) in one
+   piece, and let long code and tables flow across pages without leaving a sliver on either side. */
+
+@media print {
+  /* The page is always white. Dark themes already print with Paper's colours (see theme.ts). */
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+    color-scheme: light !important;
+  }
+
+  .mdv,
+  .mdv .col,
+  .mdv .work,
+  .mdv .scroll {
+    display: block;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    position: static;
+    background: #fff;
+  }
+  .mdv {
+    container-type: normal;
+  }
+
+  /* Everything that is not the document. */
+  .mdv > :not(.col),
+  .mdv .col > :not(.work),
+  .mdv .work > :not(.scroll),
+  .mdv .scroll > :not(.doc),
+  .mdv .crumbs,
+  .mdv .code-head .ibtn,
+  .mdv .load-images {
+    display: none !important;
+  }
+
+  /* Use the whole printable width at a print-sized type scale; the theme's fonts carry over. */
+  .doc {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    font-size: calc(var(--base-size) * var(--scale) * 0.85);
+  }
+
+  /* Headings stay with the text after them and never split. */
+  .doc h1,
+  .doc h2,
+  .doc h3,
+  .doc h4,
+  .doc h5,
+  .doc h6 {
+    break-after: avoid;
+    break-inside: avoid;
+  }
+
+  /* No lone line at the top or bottom of a page. */
+  .doc p,
+  .doc li,
+  .doc blockquote,
+  .doc dd {
+    orphans: 3;
+    widows: 3;
+  }
+
+  /* Small blocks move to the next page whole rather than split. A block taller than a page still
+     breaks, since avoid is only a preference. */
+  .doc figure,
+  .doc img,
+  .doc svg,
+  .doc .mermaid,
+  .doc .callout,
+  .doc blockquote,
+  .doc .toc-inline,
+  .doc .missing,
+  .doc tr,
+  .doc li.task {
+    break-inside: avoid;
+  }
+
+  /* Code wraps instead of running off the page edge (there is no horizontal scroll on paper). A code
+     block may continue on the next page, but never with fewer than four lines on either side, so short
+     blocks stay whole and long ones do not leave half a page empty. The label stays with the code. */
+  .code {
+    overflow: visible;
+  }
+  .code-head {
+    break-after: avoid;
+  }
+  .code-body {
+    overflow: visible;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    orphans: 4;
+    widows: 4;
+  }
+  .mermaid-src {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* Tables fit the page width; the header row repeats on each page a table spans. */
+  .tablewrap {
+    overflow: visible;
+  }
+  .doc table {
+    table-layout: auto;
+  }
+  .doc thead {
+    display: table-header-group;
+  }
+  /* Words wrap normally (a column is never narrower than its longest word); only links and code, which
+     can be one long unbroken string, may break anywhere so the table still fits the page. */
+  .doc th,
+  .doc td {
+    overflow-wrap: break-word;
+  }
+  .doc td a,
+  .doc td code {
+    overflow-wrap: anywhere;
+  }
+
+  /* Images and diagrams shrink to fit the page, keeping their proportions. */
+  .doc img {
+    max-width: 100% !important;
+    height: auto;
+  }
+  .mermaid {
+    overflow: visible;
+  }
+  .mermaid svg {
+    max-width: 100% !important;
+    max-height: 8.5in;
+    height: auto;
+  }
+
+  .doc .changed {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    padding: 0;
+    animation: none !important;
+    background: none !important;
+    box-shadow: none !important;
+  }
+
+  .doc details > summary {
+    list-style: none;
+  }
+  .doc details > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .footnotes {
+    break-before: auto;
+  }
+}

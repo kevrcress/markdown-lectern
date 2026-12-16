@@ -1,5 +1,5 @@
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -237,4 +237,128 @@ test('nested pages and folders are indented under their parent', async () => {
   const [p, c] = await Promise.all([parent.boundingBox(), child.boundingBox()]);
   expect((c?.x ?? 0) - (p?.x ?? 0)).toBeGreaterThanOrEqual(14);
   await tree().getByRole('button', { name: 'Collapse Architecture' }).click();
+});
+
+/**
+ * Native menus cannot be clicked from Playwright, so the next context menu is answered in the main
+ * process: its labels are recorded and the item labelled `pick` is chosen (or none, for null).
+ */
+async function answerNextMenu(pick: string | null): Promise<void> {
+  await app.evaluate(({ Menu }, choice) => {
+    const g = globalThis as unknown as { __menu?: string[] };
+    Menu.prototype.popup = function (this: Electron.Menu, opts?: Electron.PopupOptions): void {
+      g.__menu = this.items.map((i) => (i.type === 'separator' ? '-' : `${i.label}${i.enabled ? '' : ' (off)'}`));
+      this.items.find((i) => i.label === choice)?.click();
+      opts?.callback?.();
+    };
+  }, pick);
+}
+
+const lastMenu = (): Promise<string[] | undefined> =>
+  app.evaluate(() => (globalThis as unknown as { __menu?: string[] }).__menu);
+
+const revealLabel =
+  process.platform === 'darwin'
+    ? 'Reveal in Finder'
+    : process.platform === 'win32'
+      ? 'Show in File Explorer'
+      : 'Show in Folder';
+
+test('Back and Forward buttons follow the tab history', async () => {
+  const back = page.getByRole('button', { name: 'Back', exact: true });
+  const forward = page.getByRole('button', { name: 'Forward', exact: true });
+  await tree().getByRole('button', { name: 'Home', exact: true }).click();
+  await expect(h1()).toHaveText('Platform Wiki');
+  await tree().getByRole('button', { name: 'Glossary', exact: true }).click();
+  await expect(h1()).not.toHaveText('Platform Wiki');
+  const glossary = (await h1().textContent()) ?? '';
+  await expect(back).toBeEnabled();
+  await back.click();
+  await expect(h1()).toHaveText('Platform Wiki');
+  await expect(forward).toBeEnabled();
+  await forward.click();
+  await expect(h1()).toHaveText(glossary);
+  await expect(forward).toBeDisabled();
+});
+
+test('right-clicking a page in the tree: bookmark, copy paths, reveal', async () => {
+  // Record clipboard writes and reveals instead of touching the real clipboard and Finder.
+  await app.evaluate(({ clipboard, shell }) => {
+    const g = globalThis as unknown as { __copied: string[]; __revealed: string[] };
+    g.__copied = [];
+    g.__revealed = [];
+    clipboard.writeText = ((text: string): void => {
+      g.__copied.push(text);
+    }) as typeof clipboard.writeText;
+    shell.showItemInFolder = (p: string): void => {
+      g.__revealed.push(p);
+    };
+  });
+  const recorded = (): Promise<{ __copied: string[]; __revealed: string[] }> =>
+    app.evaluate(() => {
+      const g = globalThis as unknown as { __copied: string[]; __revealed: string[] };
+      return { __copied: g.__copied, __revealed: g.__revealed };
+    });
+  const row = tree().getByRole('button', { name: 'Glossary', exact: true });
+
+  await answerNextMenu('Copy Relative Path');
+  await row.click({ button: 'right' });
+  await expect.poll(async () => (await recorded()).__copied.at(-1)).toBe('Glossary.md');
+  expect(await lastMenu()).toEqual([
+    'Open in New Tab',
+    '-',
+    'Bookmark Page',
+    '-',
+    'Copy Path',
+    'Copy Relative Path',
+    '-',
+    revealLabel,
+  ]);
+
+  await answerNextMenu('Copy Path');
+  await row.click({ button: 'right' });
+  await expect.poll(async () => (await recorded()).__copied.at(-1)).toBe(path.join(WIKI, 'Glossary.md'));
+
+  await answerNextMenu(revealLabel);
+  await row.click({ button: 'right' });
+  await expect.poll(async () => (await recorded()).__revealed.at(-1)).toBe(path.join(WIKI, 'Glossary.md'));
+
+  await answerNextMenu('Bookmark Page');
+  await row.click({ button: 'right' });
+  await expect
+    .poll(async () => (await page.evaluate(() => window.lectern.getState())).bookmarks.map((b) => b.title))
+    .toEqual(['Glossary']);
+  await answerNextMenu('Remove Bookmark');
+  await row.click({ button: 'right' });
+  await expect.poll(async () => (await page.evaluate(() => window.lectern.getState())).bookmarks).toEqual([]);
+});
+
+test('right-clicking a tab: close other tabs', async () => {
+  const tabsEl = page.getByRole('tab');
+  const wikiTab = tabsEl.filter({ hasText: 'Glossary' });
+  await page.getByRole('button', { name: 'New tab', exact: true }).click();
+  expect(await tabsEl.count()).toBeGreaterThanOrEqual(2);
+  await answerNextMenu('Close Other Tabs');
+  await wikiTab.click({ button: 'right' });
+  await expect(tabsEl).toHaveCount(1);
+  expect(await lastMenu()).toContain('Close Tab');
+  await expect(h1()).toBeVisible();
+});
+
+test('Export as PDF saves the document to the chosen file', async () => {
+  const out = path.join(profile, 'export.pdf');
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog;
+  }, out);
+  // An earlier test may have left Runbooks expanded.
+  const expand = tree().getByRole('button', { name: 'Expand Runbooks' });
+  if (await expand.isVisible()) await expand.click();
+  await tree().getByRole('button', { name: 'Deploying a service', exact: true }).click();
+  await expect(h1()).toHaveText('Deploying a service');
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.webContents.send('lectern:menu', 'export-pdf');
+  });
+  await expect(page.getByRole('status').filter({ hasText: 'Saved “export.pdf”' })).toBeVisible();
+  const head = readFileSync(out).subarray(0, 5).toString('latin1');
+  expect(head).toBe('%PDF-');
 });

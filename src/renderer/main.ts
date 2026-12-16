@@ -5,6 +5,7 @@ import './styles/chrome.css';
 import './styles/markdown.css';
 import './styles/reader.css';
 import './styles/app.css';
+import './styles/print.css';
 
 registerFonts();
 

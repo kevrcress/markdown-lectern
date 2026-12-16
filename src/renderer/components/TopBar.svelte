@@ -22,6 +22,13 @@
     bookmarked: boolean;
     canBookmark: boolean;
     onToggleBookmark: () => void;
+    /** The active tab has pages to go back or forward to. */
+    canBack: boolean;
+    canForward: boolean;
+    onBack: () => void;
+    onForward: () => void;
+    /** Right-click (or the context-menu key) on a tab. */
+    onTabMenu: (tab: Tab, event: MouseEvent) => void;
   }
 
   let {
@@ -43,7 +50,15 @@
     bookmarked,
     canBookmark,
     onToggleBookmark,
+    canBack,
+    canForward,
+    onBack,
+    onForward,
+    onTabMenu,
   }: Props = $props();
+
+  const backLabel = $derived(platform === 'darwin' ? 'Back (⌘[)' : 'Back (Alt+Left)');
+  const forwardLabel = $derived(platform === 'darwin' ? 'Forward (⌘])' : 'Forward (Alt+Right)');
 
   let tablist: HTMLElement | undefined = $state();
 
@@ -101,6 +116,36 @@
       <rect x="2" y="3" width="12" height="10" rx="2" /><path d="M6 3v10" />
     </svg>
   </button>
+  <button class="ibtn nav-btn" aria-label="Back" title={backLabel} disabled={!canBack} onclick={onBack}>
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M10 3.5 5.5 8l4.5 4.5" />
+    </svg>
+  </button>
+  <button class="ibtn nav-btn" aria-label="Forward" title={forwardLabel} disabled={!canForward} onclick={onForward}>
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M6 3.5 10.5 8 6 12.5" />
+    </svg>
+  </button>
   <div class="tabs" role="tablist" aria-label="Open documents" bind:this={tablist}>
     {#each tabs as tab (tab.id)}
       <div
@@ -118,6 +163,10 @@
         onclick={() => onActivate(tab.id)}
         onkeydown={(e) => onTabKey(e, tab.id)}
         onauxclick={(e) => onTabMouse(e, tab.id)}
+        oncontextmenu={(e) => {
+          e.preventDefault();
+          onTabMenu(tab, e);
+        }}
       >
         <span>{label(tab)}</span>
         <button
