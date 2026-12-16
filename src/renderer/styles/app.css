@@ -439,3 +439,12 @@ body {
   width: 14px;
   height: 14px;
 }
+
+/* Back and Forward sit as a tight pair next to the sidebar toggle. */
+.bar .nav-btn {
+  min-width: 26px;
+  padding: 0 5px !important;
+}
+.bar .nav-btn + .nav-btn {
+  margin-left: -4px;
+}

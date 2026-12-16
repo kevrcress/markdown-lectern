@@ -1,9 +1,10 @@
 <script lang="ts">
   import { imagePlaceholder, type TocEntry } from '@lectern/renderer-core';
+  import type { Theme } from '@lectern/renderer-core/themes';
   import type { ThemeEntry } from '../../shared/api';
   import { displayFolder } from '../doc';
   import { handleCopyClick, handleDocClick } from '../links';
-  import { drawDiagrams } from '../mermaid';
+  import { drawAllDiagrams, drawDiagrams } from '../mermaid';
   import type { ScrollAnchor, Tab } from '../state/tabs.svelte';
   import type { WikiView } from '../state/wikis.svelte';
   import { showToast } from '../state/ui.svelte';
@@ -138,6 +139,38 @@
       else break;
     }
     return best ? { id: best.id, offset: y - contentTop(best) } : { id: null, offset: y };
+  }
+
+  /** Resolves when an image has loaded or failed, or after five seconds at most. */
+  function imageSettled(img: HTMLImageElement): Promise<void> {
+    if (img.complete) return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = (): void => resolve();
+      img.addEventListener('load', done, { once: true });
+      img.addEventListener('error', done, { once: true });
+      window.setTimeout(done, 5000);
+    });
+  }
+
+  /**
+   * Get the document ready to print: every diagram drawn (for the print theme, which differs from the
+   * screen theme only for dark themes), every lazy image loaded and every collapsed section opened.
+   * Returns a function that puts the screen back as it was.
+   */
+  export async function preparePrint(printing: Theme): Promise<() => Promise<void>> {
+    const el = body;
+    if (!el) return () => Promise.resolve();
+    const closed = [...el.querySelectorAll<HTMLDetailsElement>('details:not([open])')];
+    for (const d of closed) d.open = true;
+    const images = [...el.querySelectorAll<HTMLImageElement>('img')].map((img) => {
+      img.loading = 'eager';
+      return imageSettled(img);
+    });
+    await Promise.all([drawAllDiagrams(el, printing), document.fonts.ready, ...images]);
+    return async () => {
+      for (const d of closed) d.open = false;
+      await drawAllDiagrams(el, theme);
+    };
   }
 
   function flash(line: number): void {

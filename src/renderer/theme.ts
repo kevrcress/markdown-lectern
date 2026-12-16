@@ -1,10 +1,12 @@
 import {
   CODE_TOKENS,
+  COLOR_TOKENS,
   DEFAULT_READER,
   PRESETS,
   toCssBlock,
   type ReaderPrefs,
   type Theme,
+  type TokenName,
 } from '@lectern/renderer-core/themes';
 
 const STYLE_ID = 'lectern-theme-tokens';
@@ -12,6 +14,19 @@ const STYLE_ID = 'lectern-theme-tokens';
 /** `.mdv.c-paper{…}` and friends: the code-theme override swaps in another preset's seven code tokens. */
 function codeThemeRules(): string {
   return PRESETS.map((p) => `.mdv.c-${p.id}{${CODE_TOKENS.map((t) => `--${t}:${p.tokens[t]}`).join(';')}}`).join('\n');
+}
+
+/**
+ * The theme a document prints with. Light themes print as they look (on a white page). A dark theme keeps
+ * its fonts and sizes but takes Paper's colours, so a PDF is not light grey text on a white page.
+ */
+export function printTheme(theme: Theme): Theme {
+  if (!theme.dark) return theme;
+  const paper = PRESETS.find((p) => p.id === 'paper');
+  if (!paper) return theme;
+  const tokens: Record<TokenName, string> = { ...theme.tokens };
+  for (const t of COLOR_TOKENS) tokens[t] = paper.tokens[t];
+  return { ...theme, dark: false, tokens };
 }
 
 /**
@@ -25,7 +40,8 @@ export function applyThemeTokens(theme: Theme): void {
     style.id = STYLE_ID;
     document.head.append(style);
   }
-  style.textContent = `${toCssBlock(theme.tokens, '.mdv')}\n${codeThemeRules()}`;
+  const print = theme.dark ? `\n@media print{${toCssBlock(printTheme(theme).tokens, '.mdv')}}` : '';
+  style.textContent = `${toCssBlock(theme.tokens, '.mdv')}\n${codeThemeRules()}${print}`;
   document.documentElement.style.colorScheme = theme.dark ? 'dark' : 'light';
   document.documentElement.style.background = theme.tokens.bg;
 }

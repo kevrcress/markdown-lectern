@@ -1,7 +1,7 @@
 <script lang="ts">
   import { readerClasses, type ReaderPrefs, type TokenName } from '@lectern/renderer-core/themes';
   import { onMount } from 'svelte';
-  import type { MenuCommand, OpenTarget, SearchResult, ThemeEntry } from '../shared/api';
+  import type { ContextMenuItem, MenuCommand, OpenTarget, SearchResult, ThemeEntry } from '../shared/api';
   import DocView from './components/DocView.svelte';
   import FindBar from './components/FindBar.svelte';
   import QuickOpen from './components/QuickOpen.svelte';
@@ -12,11 +12,12 @@
   import { tabs, type Tab } from './state/tabs.svelte';
   import { dismissToast, showToast, ui } from './state/ui.svelte';
   import { wikis } from './state/wikis.svelte';
-  import { applyThemeTokens, readerForTheme, stepSize } from './theme';
+  import { applyThemeTokens, printTheme, readerForTheme, stepSize } from './theme';
 
   const platform = window.lectern.platform;
   const mac = platform === 'darwin';
   const shortcut = (macKeys: string, other: string): string => (mac ? macKeys : other);
+  const revealLabel = mac ? 'Reveal in Finder' : platform === 'win32' ? 'Show in File Explorer' : 'Show in Folder';
 
   let docView: ReturnType<typeof DocView> | undefined = $state();
   let rail: ReturnType<typeof Rail> | undefined = $state();
@@ -176,20 +177,27 @@
       : [],
   );
 
+  const isBookmarked = (path: string): boolean => ui.persisted.bookmarks.some((b) => b.path === path);
+
   /** Bookmark the active page, or remove its bookmark. */
   function toggleBookmark(): void {
     const tab = tabs.active;
     if (!tab?.path || !tab.doc) return;
-    if (ui.persisted.bookmarks.some((b) => b.path === tab.path)) {
-      window.lectern.unbookmark(tab.path);
+    toggleBookmarkFor(tab.path, tab.wikiRoot);
+  }
+
+  /** Bookmark a page (of the wiki at `wikiRoot`, or a single file), or remove its bookmark. */
+  function toggleBookmarkFor(path: string, wikiRoot: string | null): void {
+    if (isBookmarked(path)) {
+      window.lectern.unbookmark(path);
       showToast('Bookmark removed.');
       return;
     }
-    const view = wikis.get(tab.wikiRoot);
-    const dir = tab.path.slice(0, tab.path.lastIndexOf('/'));
+    const view = wikis.get(wikiRoot);
+    const dir = path.slice(0, path.lastIndexOf('/'));
     window.lectern.bookmark({
-      path: tab.path,
-      title: tabs.title(tab),
+      path,
+      title: view ? wikis.pageTitle(view, path) : (path.split('/').pop() ?? path),
       wikiRoot: view?.root ?? null,
       folderTitle: view?.title ?? dir.slice(dir.lastIndexOf('/') + 1),
     });
@@ -198,6 +206,140 @@
         ? 'Bookmarked. It is on the start screen and in this folder’s sidebar.'
         : 'Bookmarked. It is on the start screen.',
     );
+  }
+
+  /** "Copy Path" uses the platform's separators, so it pastes into a terminal or Explorer as is. */
+  function nativePath(path: string): string {
+    return platform === 'win32' ? path.replace(/\//g, '\\') : path;
+  }
+
+  /** "Copy Relative Path": relative to the wiki root inside a wiki, else the file's own name. */
+  function relativePath(path: string, wikiRoot: string | null): string {
+    return wikis.get(wikiRoot)?.index.rel(path) ?? path.slice(path.lastIndexOf('/') + 1);
+  }
+
+  interface PathMenuTarget {
+    /** Absolute path, forward slashes; null for an empty tab. */
+    readonly path: string | null;
+    readonly kind: 'file' | 'folder';
+    readonly wikiRoot: string | null;
+    /** Set when the menu is for a tab rather than a row in the sidebar. */
+    readonly tab?: Tab;
+  }
+
+  /** The right-click menu for a tab, or a page or folder in the sidebar. */
+  async function showPathMenu(event: MouseEvent, target: PathMenuTarget): Promise<void> {
+    const { path, tab } = target;
+    const items: ContextMenuItem[] = [];
+    if (path) {
+      if (!tab && target.kind === 'file')
+        items.push({ id: 'open-new-tab', label: 'Open in New Tab' }, { separator: true });
+      if (target.kind === 'file') {
+        const marked = isBookmarked(path);
+        const loaded = !tab || (tab.doc !== null && !tab.gone);
+        items.push(
+          { id: 'bookmark', label: marked ? 'Remove Bookmark' : 'Bookmark Page', enabled: marked || loaded },
+          { separator: true },
+        );
+      }
+      items.push(
+        { id: 'copy-path', label: 'Copy Path' },
+        { id: 'copy-relative', label: 'Copy Relative Path' },
+        { separator: true },
+        { id: 'reveal', label: revealLabel },
+      );
+    }
+    if (tab) {
+      items.push(
+        { separator: true },
+        { id: 'close', label: 'Close Tab' },
+        { id: 'close-others', label: 'Close Other Tabs', enabled: tabs.tabs.length > 1 },
+      );
+    }
+    const choice = await window.lectern.contextMenu(items, event.clientX, event.clientY);
+    switch (choice) {
+      case 'open-new-tab':
+        if (path) void tabs.open([{ path, kind: 'file' }], { background: true });
+        break;
+      case 'bookmark':
+        if (path) toggleBookmarkFor(path, target.wikiRoot);
+        break;
+      case 'copy-path':
+        if (path) {
+          window.lectern.copyText(nativePath(path));
+          showToast('Path copied.');
+        }
+        break;
+      case 'copy-relative':
+        if (path) {
+          window.lectern.copyText(relativePath(path, target.wikiRoot));
+          showToast('Relative path copied.');
+        }
+        break;
+      case 'reveal':
+        if (path && !(await window.lectern.revealPath(path))) showToast('That file is no longer there.');
+        break;
+      case 'close':
+        if (tab) void tabs.close(tab.id);
+        break;
+      case 'close-others':
+        if (tab) await closeOtherTabs(tab);
+        break;
+    }
+  }
+
+  async function closeOtherTabs(keep: Tab): Promise<void> {
+    await tabs.activate(keep.id);
+    for (const t of [...tabs.tabs]) if (t.id !== keep.id) await tabs.close(t.id);
+  }
+
+  let printing = false;
+
+  /**
+   * Print the active document, or save it as a PDF. The print stylesheet shows only the document; first
+   * every diagram and image is made ready, since off-screen ones are drawn lazily.
+   */
+  async function printDocument(mode: 'print' | 'pdf'): Promise<void> {
+    const tab = tabs.active;
+    if (!tab?.doc || !theme || !docView) {
+      showToast('Open a document to print it.');
+      return;
+    }
+    if (printing) return;
+    printing = true;
+    const view = docView;
+    try {
+      const restore = await view.preparePrint(printTheme(theme));
+      try {
+        if (mode === 'print') {
+          await window.lectern.print();
+        } else {
+          const title = tab.doc.result.title || tabs.title(tab).replace(/\.[^.]+$/, '');
+          const result = await window.lectern.exportPdf(title);
+          if (result.ok) {
+            const saved = result.path;
+            showToast(`Saved “${saved.split('/').pop() ?? saved}”.`, revealLabel, () =>
+              window.lectern.showExported(saved),
+            );
+          } else if (!result.canceled) {
+            showToast(result.error ?? 'Could not save the PDF.');
+          }
+        }
+      } finally {
+        await restore();
+      }
+    } finally {
+      printing = false;
+    }
+  }
+
+  /** The mouse's own Back and Forward buttons. */
+  function onMouseUp(event: MouseEvent): void {
+    if (event.button !== 3 && event.button !== 4) return;
+    const tab = tabs.active;
+    if (!tab) return;
+    event.preventDefault();
+    void (event.button === 3 ? tabs.goBack(tab) : tabs.goForward(tab));
   }
 
   /** A tab dragged out of the window becomes its own window. */
@@ -336,6 +478,12 @@
       case 'find':
         finding = !finding;
         break;
+      case 'print':
+        void printDocument('print');
+        break;
+      case 'export-pdf':
+        void printDocument('pdf');
+        break;
     }
   }
 
@@ -418,6 +566,7 @@
   ondrop={onDrop}
   onpointermove={onPointerMove}
   onpointerdown={onPointerDown}
+  onmouseup={onMouseUp}
 />
 
 <div class={rootClass}>
@@ -442,6 +591,7 @@
         else window.lectern.pin({ path: activeWiki.root, title: activeWiki.title });
       }}
       bookmarks={wikiBookmarks}
+      onPathMenu={(path, kind, event) => void showPathMenu(event, { path, kind, wikiRoot: activeWiki?.root ?? null })}
     />
   {/if}
 
@@ -465,6 +615,12 @@
       {bookmarked}
       canBookmark={Boolean(active?.path && active.doc && !active.gone)}
       onToggleBookmark={toggleBookmark}
+      canBack={Boolean(active && active.back.length > 0)}
+      canForward={Boolean(active && active.forward.length > 0)}
+      onBack={() => active && void tabs.goBack(active)}
+      onForward={() => active && void tabs.goForward(active)}
+      onTabMenu={(tab, event) =>
+        void showPathMenu(event, { path: tab.path, kind: 'file', wikiRoot: tab.wikiRoot, tab })}
     />
     {#if long && active?.doc}
       <div class="progress" aria-hidden="true"><span style:width="{Math.round(progress * 100)}%"></span></div>

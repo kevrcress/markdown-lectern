@@ -20,6 +20,8 @@
     onTogglePin: () => void;
     /** This wiki's bookmarked pages, with their current titles. */
     bookmarks: readonly { path: string; title: string }[];
+    /** Right-click on a page or folder in the tree or the bookmarks list. */
+    onPathMenu: (absPath: string, kind: 'file' | 'folder', event: MouseEvent) => void;
   }
 
   let {
@@ -37,6 +39,7 @@
     pinned,
     onTogglePin,
     bookmarks,
+    onPathMenu,
   }: Props = $props();
 
   let tree: HTMLElement | undefined = $state();
@@ -123,7 +126,15 @@
     <nav class="rail-bookmarks" aria-labelledby="rail-bookmarks-h">
       <div class="rail-label" id="rail-bookmarks-h">Bookmarked</div>
       {#each bookmarks as b (b.path)}
-        <div class="row" class:cur={b.path === currentPath}>
+        <div
+          class="row"
+          class:cur={b.path === currentPath}
+          role="none"
+          oncontextmenu={(e) => {
+            e.preventDefault();
+            onPathMenu(b.path, 'file', e);
+          }}
+        >
           <svg
             width="12"
             height="12"
@@ -150,7 +161,16 @@
   {/if}
   <nav class="tree" aria-label={wiki ? 'Pages and headings' : 'Headings'} bind:this={tree}>
     {#if wiki}
-      <WikiTree view={wiki} {currentRel} {outline} activeHeading={active} {onOpenPage} onToggle={onToggleNode} {onGo} />
+      <WikiTree
+        view={wiki}
+        {currentRel}
+        {outline}
+        activeHeading={active}
+        {onOpenPage}
+        onToggle={onToggleNode}
+        {onGo}
+        {onPathMenu}
+      />
     {:else if outline.length > 0}
       <div class="outline solo">
         {#each outline as h, i (h.id + i)}

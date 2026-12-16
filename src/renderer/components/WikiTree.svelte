@@ -12,9 +12,11 @@
     onOpenPage: (absPath: string, newTab: boolean) => void;
     onToggle: (id: string) => void;
     onGo: (index: number) => void;
+    /** Right-click on a page (or a folder-only node) in the tree. */
+    onPathMenu: (absPath: string, kind: 'file' | 'folder', event: MouseEvent) => void;
   }
 
-  let { view, currentRel, outline, activeHeading, onOpenPage, onToggle, onGo }: Props = $props();
+  let { view, currentRel, outline, activeHeading, onOpenPage, onToggle, onGo, onPathMenu }: Props = $props();
 
   interface Row {
     readonly node: WikiNode;
@@ -89,6 +91,14 @@
     if (row.node.page !== undefined) onOpenPage(view.index.abs(row.node.page), event.metaKey || event.ctrlKey);
     else onToggle(row.node.id);
   }
+
+  function onRowMenu(event: MouseEvent, row: Row): void {
+    const { page, dir } = row.node;
+    if (page === undefined && dir === undefined) return;
+    event.preventDefault();
+    if (page !== undefined) onPathMenu(view.index.abs(page), 'file', event);
+    else if (dir !== undefined) onPathMenu(view.index.abs(dir), 'folder', event);
+  }
 </script>
 
 <!-- Focus lives on the row buttons; the tree itself is focusable only programmatically. -->
@@ -125,7 +135,12 @@
       {:else}
         <span class="chev" aria-hidden="true"></span>
       {/if}
-      <button class="row-label" aria-current={row.current ? 'page' : undefined} onclick={(e) => onLabel(e, row)}>
+      <button
+        class="row-label"
+        aria-current={row.current ? 'page' : undefined}
+        onclick={(e) => onLabel(e, row)}
+        oncontextmenu={(e) => onRowMenu(e, row)}
+      >
         {row.node.title}
       </button>
     </div>

@@ -1,9 +1,18 @@
-import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
-import { readFile, stat } from 'node:fs/promises';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, shell, type IpcMainInvokeEvent } from 'electron';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { IPC, MARKDOWN_FILE, type AppInfo, type OpenTarget, type ReadResult } from '../shared/api';
+import {
+  IPC,
+  MARKDOWN_FILE,
+  type AppInfo,
+  type ExportPdfResult,
+  type OpenTarget,
+  type ReadResult,
+} from '../shared/api';
+import { parseMenuItems } from './context-items';
 import { openInEditor } from './editor';
+import { PDF_FOOTER, pageSizeFor, pdfFileName } from './pdf';
 import { acceptMarkdownPaths, acceptTargets, folderContext } from './files';
 import { canonical, grantedRealPath, onDiskPath } from './grants';
 import { decodeText } from './text';
@@ -82,6 +91,62 @@ export async function showOpenFolderDialog(win: BrowserWindow | null): Promise<O
   const options: Electron.OpenDialogOptions = { properties: ['openDirectory'] };
   const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
   return result.canceled ? [] : acceptTargets(result.filePaths);
+}
+
+/** PDFs saved this session, which "Show in Finder" may reveal although they are outside granted folders. */
+const exportedPdfs = new Set<string>();
+let lastPdfDir: string | null = null;
+
+/** Show a context menu the renderer described. Resolves to the chosen item's id, or null. */
+function popupContextMenu(win: BrowserWindow | null, raw: unknown, x: unknown, y: unknown): Promise<string | null> {
+  const items = parseMenuItems(raw);
+  if (!win || items.length === 0) return Promise.resolve(null);
+  const at =
+    typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y)
+      ? { x: Math.round(x), y: Math.round(y) }
+      : {};
+  return new Promise((resolve) => {
+    const menu = Menu.buildFromTemplate(
+      items.map((item) =>
+        'separator' in item
+          ? { type: 'separator' as const }
+          : { label: item.label, enabled: item.enabled !== false, click: () => resolve(item.id) },
+      ),
+    );
+    // On macOS the close callback can run before the chosen item's click, so the "nothing chosen"
+    // answer waits a moment; whichever resolves first wins.
+    menu.popup({ window: win, ...at, callback: () => setTimeout(() => resolve(null), 150) });
+  });
+}
+
+/** Ask where to save, then print the window's document (styled by its print CSS) to a PDF file there. */
+async function exportPdf(event: IpcMainInvokeEvent, name: unknown): Promise<ExportPdfResult> {
+  const win = windowOf(event);
+  if (!win) return { ok: false, error: 'No window to export.' };
+  const result = await dialog.showSaveDialog(win, {
+    title: 'Export as PDF',
+    defaultPath: path.join(lastPdfDir ?? app.getPath('documents'), pdfFileName(name)),
+    filters: [{ name: 'PDF', extensions: ['pdf'] }],
+  });
+  if (result.canceled || !result.filePath) return { ok: false, canceled: true };
+  try {
+    const data = await event.sender.printToPDF({
+      printBackground: true,
+      pageSize: pageSizeFor(app.getLocaleCountryCode()),
+      margins: { top: 0.6, bottom: 0.7, left: 0.65, right: 0.65 },
+      displayHeaderFooter: true,
+      headerTemplate: '<div></div>',
+      footerTemplate: PDF_FOOTER,
+      generateDocumentOutline: true,
+    });
+    await writeFile(result.filePath, data);
+  } catch {
+    return { ok: false, error: 'Could not save the PDF there.' };
+  }
+  lastPdfDir = path.dirname(result.filePath);
+  const saved = toPosix(result.filePath);
+  exportedPdfs.add(saved);
+  return { ok: true, path: saved };
 }
 
 function isString(v: unknown): v is string {
@@ -204,6 +269,31 @@ export function registerIpc(): void {
   ipcMain.handle(IPC.listThemes, () => listThemes());
   ipcMain.handle(IPC.openThemesFolder, async () => {
     await shell.openPath(themesDir());
+  });
+
+  ipcMain.handle(IPC.contextMenu, (event, items: unknown, x: unknown, y: unknown) =>
+    popupContextMenu(windowOf(event), items, x, y),
+  );
+  ipcMain.on(IPC.copyText, (_event, text: unknown) => {
+    if (typeof text === 'string' && text.length <= 32768) clipboard.writeText(text);
+  });
+  // Only paths under granted folders, so a page cannot probe or reveal arbitrary locations.
+  ipcMain.handle(IPC.revealPath, (_event, p: unknown) => {
+    const real = grantedRealPath(p);
+    if (real === null) return false;
+    shell.showItemInFolder(real);
+    return true;
+  });
+  ipcMain.handle(IPC.exportPdf, (event, name: unknown) => exportPdf(event, name));
+  ipcMain.handle(
+    IPC.print,
+    (event) =>
+      new Promise<void>((resolve) => {
+        event.sender.print({ printBackground: true }, () => resolve());
+      }),
+  );
+  ipcMain.on(IPC.showExported, (_event, p: unknown) => {
+    if (isString(p) && exportedPdfs.has(p)) shell.showItemInFolder(path.resolve(p));
   });
 
   ipcMain.on(IPC.winMinimize, (event) => windowOf(event)?.minimize());
