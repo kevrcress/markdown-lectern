@@ -352,6 +352,8 @@
 }
 .doc figure img {
   display: block;
+  /* The border counts towards the width, so a full-width image never runs past the column (and off the page). */
+  box-sizing: border-box;
   max-width: 100%;
   border: 1px solid var(--border);
   border-radius: 8px;
