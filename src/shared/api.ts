@@ -115,6 +115,8 @@ export interface Settings {
   readonly loadRemoteImages: boolean;
   /** Scan and show hidden folders (`.github`, `.claude`…) in opened folders. Off by default. */
   readonly showHiddenFolders: boolean;
+  /** A folder's `README.md` (or `index.md`) is the folder's own page in the tree. On by default. */
+  readonly folderReadmeAsPage: boolean;
 }
 
 /** App state the user does not edit by hand: the chosen theme and reader overrides per theme. */

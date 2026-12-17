@@ -287,3 +287,58 @@ describe('hidden folders in the tree', () => {
     expect(isGitHubWikiChrome('_Sidebar.txt')).toBe(false);
   });
 });
+
+describe('README as folder page', () => {
+  const listing = [
+    { path: 'README.md', kind: 'file' as const },
+    { path: 'Overview.md', kind: 'file' as const },
+    { path: 'guides', kind: 'dir' as const },
+    { path: 'guides/README.md', kind: 'file' as const },
+    { path: 'guides/setup.md', kind: 'file' as const },
+    { path: 'notes', kind: 'dir' as const },
+    { path: 'notes/index.md', kind: 'file' as const },
+    { path: 'Runbooks.md', kind: 'file' as const },
+    { path: 'Runbooks', kind: 'dir' as const },
+    { path: 'Runbooks/README.md', kind: 'file' as const },
+    { path: 'Runbooks/deploy.md', kind: 'file' as const },
+  ];
+  const files = listing.filter((e) => e.kind === 'file').map((e) => e.path);
+  const on = buildTree(listing, {}, { readmeAsPage: true });
+  const off = buildTree(listing, {});
+  const byTitle = (nodes: readonly WikiNode[], t: string): WikiNode | undefined => nodes.find((n) => n.title === t);
+
+  it('makes a folder’s README its page, and an index when there is no README', () => {
+    const guides = byTitle(on, 'guides');
+    expect(guides?.page).toBe('guides/README.md');
+    expect(titles(guides?.children ?? [])).toEqual(['setup']);
+    // A folder whose only page is its index becomes a plain page named after the folder.
+    expect(byTitle(on, 'notes')).toMatchObject({ page: 'notes/index.md', children: [] });
+  });
+
+  it('lets an Azure DevOps Folder.md win, and lists the README under it as before', () => {
+    const runbooks = byTitle(on, 'Runbooks');
+    expect(runbooks?.page).toBe('Runbooks.md');
+    expect(titles(runbooks?.children ?? [])).toEqual(['deploy', 'README']);
+  });
+
+  it('puts the root README first unless a root .order decides', () => {
+    expect(titles(on)[0]).toBe('README');
+    expect(titles(buildTree(listing, { '': 'Overview\n' }, { readmeAsPage: true }))[0]).toBe('Overview');
+  });
+
+  it('leaves everything as it was when the setting is off', () => {
+    expect(byTitle(off, 'guides')?.page).toBeUndefined();
+    expect(titles(byTitle(off, 'guides')?.children ?? [])).toEqual(['README', 'setup']);
+  });
+
+  it('resolves links to a folder to its README, and titles the README by its folder', () => {
+    const index = new WikiIndex('/w', files, { readmeAsPage: true });
+    expect(index.resolveLink('guides/', 'Overview.md')).toEqual({ kind: 'internal', target: '/w/guides/README.md' });
+    expect(index.resolveLink('../notes', 'guides/setup.md')).toEqual({ kind: 'internal', target: '/w/notes/index.md' });
+    expect(index.crumbs('guides/README.md')).toEqual(['guides']);
+    expect(index.crumbs('Runbooks/README.md')).toEqual(['Runbooks', 'README']);
+    const plain = new WikiIndex('/w', files);
+    expect(plain.resolveLink('guides/', 'Overview.md').kind).toBe('broken');
+    expect(plain.crumbs('guides/README.md')).toEqual(['guides', 'README']);
+  });
+});

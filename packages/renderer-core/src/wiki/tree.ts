@@ -1,5 +1,13 @@
 import { isHomePage } from './github';
-import { decodeAdoName, isGitHubWikiChrome, isMarkdownFile, parseOrder, stripMarkdownExt } from './names';
+import {
+  decodeAdoName,
+  isFolderIndexName,
+  isGitHubWikiChrome,
+  isMarkdownFile,
+  parseOrder,
+  pickFolderIndex,
+  stripMarkdownExt,
+} from './names';
 
 /** One entry of a recursive folder listing, relative to the wiki root, forward slashes. */
 export interface WikiListingEntry {
@@ -32,6 +40,12 @@ export interface TreeOptions {
   readonly showHidden?: boolean;
   /** A GitHub wiki: the root `Home` page comes first, as the wiki's front page. */
   readonly homeFirst?: boolean;
+  /**
+   * A folder's `README.md` (or `index.md`) is the folder's own page, as on GitHub and most docs sites, unless a
+   * `Folder.md` beside the folder (Azure DevOps) already is. A root README comes first when there is no root
+   * `.order`. The "Use README as Folder Page" setting.
+   */
+  readonly readmeAsPage?: boolean;
 }
 
 function parentOf(path: string): string {
@@ -68,17 +82,33 @@ export function buildTree(
     bucket.set(parent, list);
   }
 
+  // Folders whose README (or index) is their own page: not where a `Folder.md` sits beside the folder.
+  const folderPage = new Map<string, string>();
+  if (opts.readmeAsPage === true) {
+    for (const [dir, list] of files) {
+      const index = dir === '' ? null : pickFolderIndex(list);
+      if (index === null) continue;
+      const stem = nameOf(dir);
+      const paired = (files.get(parentOf(dir)) ?? []).some(
+        (f) => isMarkdownFile(f) && stripMarkdownExt(nameOf(f)) === stem,
+      );
+      if (!paired) folderPage.set(dir, index);
+    }
+  }
+
   const build = (dir: string): WikiNode[] => {
     const byStem = new Map<string, { page?: string; dir?: string }>();
     for (const f of files.get(dir) ?? []) {
       if (!isMarkdownFile(f)) continue;
       if (!showHidden && isGitHubWikiChrome(f)) continue;
+      if (folderPage.get(dir) === f) continue;
       const stem = stripMarkdownExt(nameOf(f));
       byStem.set(stem, { ...byStem.get(stem), page: f });
     }
     for (const d of dirs.get(dir) ?? []) {
       const stem = nameOf(d);
-      byStem.set(stem, { ...byStem.get(stem), dir: d });
+      const own = folderPage.get(d);
+      byStem.set(stem, { ...(own !== undefined ? { page: own } : {}), ...byStem.get(stem), dir: d });
     }
 
     const nodes: { stem: string; node: WikiNode }[] = [];
@@ -103,8 +133,12 @@ export function buildTree(
       const loose = decodeAdoName(key).toLowerCase();
       if (!rank.has(loose)) rank.set(loose, i);
     });
+    const rootReadme = opts.readmeAsPage === true && orders[''] === undefined;
     const home = (n: WikiNode): boolean =>
-      dir === '' && opts.homeFirst === true && n.page !== undefined && isHomePage(n.page);
+      dir === '' &&
+      n.page !== undefined &&
+      ((opts.homeFirst === true && isHomePage(n.page)) ||
+        (rootReadme && !n.page.includes('/') && isFolderIndexName(n.page)));
     const rankOf = (stem: string): number =>
       rank.get(stem) ?? rank.get(decodeAdoName(stem).toLowerCase()) ?? Number.POSITIVE_INFINITY;
 

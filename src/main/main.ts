@@ -19,7 +19,7 @@ import {
 } from './store';
 import { listThemes, onThemes, startThemes, stopThemes, themesDir } from './themes';
 import { closeAllWatchers } from './watch';
-import { closeAllWikis, setShowHiddenFolders } from './wiki';
+import { closeAllWikis, setFolderReadmeAsPage, setShowHiddenFolders } from './wiki';
 import { appOrigin, broadcast, createWindow, openPaths, targetWindow } from './windows';
 
 const DEV_URL = MAIN_WINDOW_VITE_DEV_SERVER_URL;
@@ -76,6 +76,7 @@ function start(): void {
     blockRemoteImages(DEV_URL);
     setRemoteImagesAllowed(getSettings().loadRemoteImages);
     void setShowHiddenFolders(getSettings().showHiddenFolders);
+    setFolderReadmeAsPage(getSettings().folderReadmeAsPage);
     handleAssetProtocol();
     if (!DEV_URL) handleAppProtocol(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}`));
     registerIpc();
@@ -94,12 +95,14 @@ function start(): void {
       openThemesFolder: () => void shell.openPath(themesDir()),
       setLoadRemoteImages: (on) => updateSettings({ loadRemoteImages: on }),
       setShowHiddenFolders: (on) => updateSettings({ showHiddenFolders: on }),
+      setFolderReadmeAsPage: (on) => updateSettings({ folderReadmeAsPage: on }),
     };
     buildMenu(getSettings(), actions, Boolean(DEV_URL));
 
     onSettings((settings) => {
       setRemoteImagesAllowed(settings.loadRemoteImages);
       void setShowHiddenFolders(settings.showHiddenFolders);
+      setFolderReadmeAsPage(settings.folderReadmeAsPage);
       buildMenu(settings, actions, Boolean(DEV_URL));
       broadcast(IPC.settings, settings);
     });

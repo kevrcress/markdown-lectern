@@ -194,3 +194,28 @@ describe('folder scan limits and hidden folders', () => {
     expect(paths.some((p) => p.includes('.git/'))).toBe(false);
   });
 });
+
+describe('quick-open titles with README as folder page', () => {
+  it('titles a folder README by its folder, and follows the setting when it changes', () => {
+    const search = new WikiSearch('/w', 'Docs', true);
+    search.upsert('guides/README.md', '# Getting around\n\nHow the guides are organised.');
+    search.upsert('README.md', '# Docs\n');
+    const hit = (q: string): { title: string; where: string } | undefined =>
+      search.query(q).find((r) => r.kind === 'page');
+    expect(hit('guides')).toMatchObject({ title: 'guides', where: 'Docs' });
+    expect(
+      search
+        .query('readme')
+        .filter((r) => r.kind === 'page')
+        .map((r) => r.title),
+    ).toEqual(['README']);
+    search.setReadmeAsPage(false);
+    expect(hit('readme')).toBeDefined();
+    expect(
+      search
+        .query('readme')
+        .filter((r) => r.kind === 'page')
+        .map((r) => [r.title, r.where]),
+    ).toContainEqual(['README', 'guides']);
+  });
+});

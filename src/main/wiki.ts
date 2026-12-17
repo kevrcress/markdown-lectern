@@ -111,6 +111,7 @@ interface Wiki {
 const wikis = new Map<string, Wiki>();
 /** The "Show Hidden Folders" setting, applied to wikis opened from now on. */
 let showHiddenFolders = false;
+let folderReadmeAsPage = true;
 /** Opens in progress, so two requests for the same folder share one scan, watcher and index. */
 const opening = new Map<string, Promise<Wiki | null>>();
 
@@ -360,7 +361,7 @@ async function createWiki(root: string): Promise<Wiki | null> {
   const wiki: Wiki = {
     root,
     snapshot: { root, title, ...scan },
-    search: new WikiSearch(root, title),
+    search: new WikiSearch(root, title, folderReadmeAsPage),
     watcher: null,
     subscribers: new Map(),
     rescanTimer: null,
@@ -376,6 +377,12 @@ async function createWiki(root: string): Promise<Wiki | null> {
   wikis.set(root, wiki);
   void indexAll(wiki);
   return wiki;
+}
+
+/** Apply the "Use README as Folder Page" setting to quick open's titles; the tree is the renderer's. */
+export function setFolderReadmeAsPage(on: boolean): void {
+  folderReadmeAsPage = on;
+  for (const wiki of wikis.values()) wiki.search.setReadmeAsPage(on);
 }
 
 /**
