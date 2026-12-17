@@ -9,7 +9,7 @@ A read-only Markdown viewer for macOS and Windows. Open a single `.md` file, or 
 - Page tree that follows Azure DevOps `.order` files, folder/page pairs and encoded file names
 - GitHub wikis read as they do on GitHub: `[[Page]]` links, Home first, `_Sidebar` and `_Footer`
 - Quick open (⌘K / Ctrl+K) over page titles, headings and full text
-- Print, or export a clean PDF that keeps headings with their text and never clips code or tables
+- Print, or export a clean PDF that keeps headings with their text and never clips code or tables, for one page or a whole folder or wiki
 - Three built-in themes plus your own themes as JSON or CSS files, hot-reloaded, with an in-app editor
 - Syntax highlighting, Mermaid diagrams, GitHub alerts, task lists, footnotes, front matter, `[[_TOC_]]`
 - Sandboxed renderer, sanitized HTML, no network access unless you allow remote images
@@ -86,7 +86,7 @@ Choose **File › Open Folder…** (⇧⌘O / Ctrl+Shift+O), or drag a folder on
 
 - **New tab** (⌘T / Ctrl+T) shows the start screen. **Close tab** is ⌘W / Ctrl+W, and closing the last tab leaves the start screen.
 - Drag a tab out of the window to give it a window of its own. **New window** is ⌘N / Ctrl+N.
-- **Right-click** a tab, or a page in the sidebar, to bookmark it, **Copy Path** (the full path), **Copy Relative Path** (relative to the wiki's root folder; for a single file, its file name) or show it in Finder / File Explorer. Tabs also offer **Close Tab** and **Close Other Tabs**; sidebar pages offer **Open in New Tab**.
+- **Right-click** a tab, or a page in the sidebar, to bookmark it, **Copy Path** (the full path), **Copy Relative Path** (relative to the wiki's root folder; for a single file, its file name) or show it in Finder / File Explorer. Tabs also offer **Close Tab** and **Close Other Tabs**; sidebar pages offer **Open in New Tab**, and folders (and pages with sub-pages) offer **Export as PDF**.
 - The start screen lists pinned wikis and recent files and folders. Hover over an item to pin it or remove it from the list.
 
 ### Reading while you edit
@@ -95,7 +95,8 @@ Lectern watches what you open. Save the file in your editor and the page updates
 
 - **Open in editor** (⌘E / Ctrl+E, or the button in the top bar) opens the file in your text editor. Set your editor in [Settings](#settings).
 - **Reload from disk** (⌘R / Ctrl+R) re-reads the file.
-- **Print…** (⌘P / Ctrl+P) and **Export as PDF…** (⇧⌘P / Ctrl+Shift+P) in the File menu print only the document, without the sidebar or top bar. Headings stay with the text after them; figures, diagrams, callouts and short code blocks are never split across pages; long code wraps instead of running off the edge, and table headers repeat on each page. A dark theme prints with light colours. The PDF has page numbers and a heading outline, and is saved where you choose (Lectern still never changes your documents).
+- **Print…** (⌘P / Ctrl+P) and **Export as PDF…** (⇧⌘P / Ctrl+Shift+P) in the File menu print only the document, without the sidebar or top bar. Headings stay with the text after them; figures, diagrams, callouts and short code blocks are never split across pages; long code wraps instead of running off the edge, and table headers repeat on each page. A dark theme prints with light colours. The PDF has page numbers and a heading outline (bookmarks), and is saved where you choose (Lectern still never changes your documents).
+- **Export a whole folder as one PDF:** right-click a folder in the sidebar and choose **Export Folder as PDF…** (or **Export with Sub-pages as PDF…** on a page that has sub-pages), or choose **File › Export Wiki as PDF…** for the whole wiki. You get a title page and a contents list, then every page in sidebar order, each starting on a new sheet. Links between the exported pages work inside the PDF, and links to pages left out become plain text. The bookmarks follow the sidebar, with each page's headings nested under it. One export takes up to 400 pages.
 - If the file is moved or deleted, its tab is struck through and a banner offers **Locate file…** or **Close tab**. The last version stays readable, and the banner clears by itself if the file comes back.
 
 ### Images
@@ -442,6 +443,7 @@ npm run test:e2e
 - `e2e/smoke.spec.ts`: launches the built app against a throwaway profile (`LECTERN_USER_DATA`) and checks the wiki tree, navigation, Mermaid, external links, quick open, themes, theme editing, keyboard navigation and the narrow-window drawer
 - `e2e/folder-readme.spec.ts`: a folder's README opens as the folder's page, and **View › Use README as Folder Page** lists READMEs as pages again
 - `e2e/live-reload.spec.ts` and `e2e/github-wiki.spec.ts`: on copies of the fixtures, an on-screen edit is highlighted in place; a GitHub wiki opens on Home with its sidebar and footer, `[[Page]]` links open pages wherever they live, and editing `_Footer.md` updates the open page
+- `e2e/section-pdf.spec.ts`: **File › Export Wiki as PDF** and a folder's **Export as PDF** save one PDF of the sample wiki, or of one folder, with a page per sheet and bookmarks
 
 ## Known limitations
 

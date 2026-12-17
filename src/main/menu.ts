@@ -65,6 +65,7 @@ export function buildMenu(settings: Settings, actions: MenuActions, dev: boolean
         { type: 'separator' },
         cmd('Print…', 'print', 'CmdOrCtrl+P'),
         cmd('Export as PDF…', 'export-pdf', 'CmdOrCtrl+Shift+P'),
+        cmd('Export Wiki as PDF…', 'export-wiki-pdf'),
         { type: 'separator' },
         { label: 'Open Themes Folder', click: actions.openThemesFolder },
         ...(mac ? [] : [{ label: 'Open Settings File', click: actions.openSettingsFile }]),
