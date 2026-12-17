@@ -259,7 +259,12 @@
         { separator: true },
         {
           id: 'export-book',
-          label: target.kind === 'folder' ? 'Export Folder as PDF…' : 'Export with Sub-pages as PDF…',
+          // A folder, or a page that stands for its folder (a README inside it), exports as a folder.
+          label:
+            target.kind === 'folder' ||
+            (exportable.node.dir && exportable.node.page?.startsWith(`${exportable.node.dir}/`))
+              ? 'Export Folder as PDF…'
+              : 'Export with Sub-pages as PDF…',
         },
       );
     }
