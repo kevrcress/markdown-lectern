@@ -50,7 +50,10 @@ export interface DocViewHooks {
     anchor?: string | null;
     restore?: ScrollAnchor;
     scrollTop?: number;
+    /** Highlight the block holding this source line, scrolling to it first. */
     flashLine?: number | null;
+    /** Highlight the block holding this source line only if it is on screen, without scrolling. */
+    flashLineInView?: number | null;
   }): void;
 }
 
@@ -426,7 +429,12 @@ class TabStore {
     tab.doc = { path: read.file.path, text: read.file.text, result, folder, allowRemote: remote };
     if (!this.isActive(tab)) return;
     await tick();
-    this.view?.afterRender(anchor ? { restore: anchor } : {});
+    // A change already on screen is highlighted where it is; one off screen waits for "Show change".
+    const textChanged = before !== undefined && before !== null && before.text !== read.file.text;
+    this.view?.afterRender({
+      ...(anchor ? { restore: anchor } : {}),
+      ...(textChanged && changed !== null ? { flashLineInView: changed } : {}),
+    });
     // Any change to the text is announced, including front matter and deletions; "Show change" appears
     // when there is a block to point at.
     if (opts.notify && before && before.text !== read.file.text) {
