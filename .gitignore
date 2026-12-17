@@ -161,3 +161,6 @@ playwright-report/
 
 # macOS
 .DS_Store
+
+# Promo screenshots (scripts/promo-screenshots.mjs)
+promo/
