@@ -43,6 +43,8 @@
 }
 .rail {
   flex: 0 0 304px;
+  /* Without this, the flex default (min-width: auto) lets the longest nowrap label widen the rail. */
+  min-width: 0;
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -146,6 +148,14 @@
 .outline button {
   padding: 5px 12px !important;
   color: var(--muted) !important;
+}
+/* A paragraph-long heading takes two lines at most; the full text is the button's tooltip and name. */
+.outline .clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
 .outline button.l3 {
   padding-left: 24px !important;

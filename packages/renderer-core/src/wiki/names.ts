@@ -8,6 +8,16 @@ export function isMarkdownFile(name: string): boolean {
   return MD_EXT.test(name);
 }
 
+const GITHUB_WIKI_CHROME = /^_(sidebar|footer|header)\.(md|markdown|mdown|mkd)$/i;
+
+/**
+ * A GitHub wiki's page chrome (`_Sidebar.md`, `_Footer.md`, `_Header.md`), which GitHub draws around
+ * every page rather than listing as a page. Takes a file name or a relative path.
+ */
+export function isGitHubWikiChrome(path: string): boolean {
+  return GITHUB_WIKI_CHROME.test(path.slice(path.lastIndexOf('/') + 1));
+}
+
 /** File name without a Markdown extension. */
 export function stripMarkdownExt(name: string): string {
   return name.replace(MD_EXT, '');

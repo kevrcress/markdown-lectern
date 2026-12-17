@@ -1,6 +1,7 @@
 export {
   decodeAdoName,
   encodeAdoName,
+  isGitHubWikiChrome,
   isMarkdownFile,
   MARKDOWN_FILE,
   pageKey,

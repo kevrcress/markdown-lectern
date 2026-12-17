@@ -179,9 +179,10 @@
             class:on={i === active}
             data-index={i}
             aria-current={i === active ? 'location' : undefined}
+            title={h.text}
             onclick={() => onGo(i)}
           >
-            {h.text}
+            <span class="clamp">{h.text}</span>
           </button>
         {/each}
       </div>
