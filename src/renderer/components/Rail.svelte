@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { TocEntry } from '@lectern/renderer-core';
+  import { handleDocClick } from '../links';
   import type { WikiView } from '../state/wikis.svelte';
   import WikiTree from './WikiTree.svelte';
 
@@ -54,6 +55,15 @@
       tree?.querySelector<HTMLElement>('.row.cur');
     el?.scrollIntoView({ block: 'nearest' });
   });
+
+  /** Links in a GitHub wiki's `_Sidebar` open pages like the tree does; anything else is handled as in a page. */
+  function onSidebarClick(event: MouseEvent): void {
+    handleDocClick(event, {
+      openInternal: (target, _anchor, newTab) => onOpenPage(target, newTab),
+      scrollToAnchor: () => {},
+      broken: () => {},
+    });
+  }
 
   export function openMenu(): void {
     const r = menuButton?.getBoundingClientRect();
@@ -122,6 +132,14 @@
   {:else if hasDocument}
     <div class="rail-label">On this page</div>
   {/if}
+  {#if wiki?.chrome.sidebar}
+    <!-- A GitHub wiki's own sidebar (`_Sidebar.md`), rendered and sanitized like a page. -->
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+    <nav class="wiki-sidebar" aria-label="Wiki sidebar" onclick={onSidebarClick}>
+      <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+      {@html wiki.chrome.sidebar}
+    </nav>
+  {/if}
   {#if wiki && bookmarks.length > 0}
     <nav class="rail-bookmarks" aria-labelledby="rail-bookmarks-h">
       <div class="rail-label" id="rail-bookmarks-h">Bookmarked</div>
@@ -157,6 +175,8 @@
         </div>
       {/each}
     </nav>
+  {/if}
+  {#if wiki && (bookmarks.length > 0 || wiki.chrome.sidebar)}
     <div class="rail-label">Pages</div>
   {/if}
   <nav class="tree" aria-label={wiki ? 'Pages and headings' : 'Headings'} bind:this={tree}>

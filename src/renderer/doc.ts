@@ -8,7 +8,7 @@ import {
   type LinkResolution,
   type RenderResult,
 } from '@lectern/renderer-core';
-import { isMarkdownFile, WikiIndex } from '@lectern/renderer-core/wiki';
+import { isGitHubWikiChrome, isMarkdownFile, WikiIndex } from '@lectern/renderer-core/wiki';
 import type { FolderContext } from '../shared/api';
 import type { WikiView } from './state/wikis.svelte';
 
@@ -82,13 +82,18 @@ export function wikiContext(filePath: string, view: WikiView, allowRemote: boole
   };
 }
 
-export function renderWikiPage(
+export async function renderWikiPage(
   text: string,
   filePath: string,
   view: WikiView,
   allowRemote: boolean,
 ): Promise<RenderResult> {
-  return render(text, wikiContext(filePath, view, allowRemote));
+  const result = await render(text, wikiContext(filePath, view, allowRemote));
+  // A GitHub wiki's `_Footer` goes under every page but its own. Both are sanitized renders, so joining is safe;
+  // the footer is not a top-level block, so it never takes part in reload highlighting.
+  const footer = view.chrome.footer;
+  if (!footer || isGitHubWikiChrome(filePath)) return result;
+  return { ...result, html: `${result.html}<footer class="wiki-footer" aria-label="Wiki footer">${footer}</footer>` };
 }
 
 export function renderSingle(

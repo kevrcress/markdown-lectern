@@ -1,7 +1,13 @@
 import { dirname, join, normalize, safeDecode, schemeOf, splitHref } from '../path';
 import { defaultResolveLink } from '../resolve';
 import type { ImageResolution, LinkResolution } from '../types';
+import { isGitHubWiki } from './github';
 import { decodeAdoName, isMarkdownFile, pageKey, stripMarkdownExt } from './names';
+
+export interface WikiIndexOptions {
+  /** Treat the folder as a GitHub wiki. Detected from the files when left out ({@link isGitHubWiki}). */
+  readonly github?: boolean;
+}
 
 /**
  * Resolves links and images inside a folder of Markdown files (an Azure DevOps wiki or any docs folder).
@@ -12,22 +18,38 @@ import { decodeAdoName, isMarkdownFile, pageKey, stripMarkdownExt } from './name
  * Page links match on the page *title*, the way Azure DevOps does: `/Runbooks/Deploying-a-service`,
  * `../Runbooks/Deploying a service.md` and `Deploying%2Da%2Dservice` style names all reach the right file,
  * with or without `.md`, URL-encoded or not, case-insensitively.
+ *
+ * In a GitHub wiki, page names are one namespace whatever folder a page sits in, so a bare page name
+ * (`Getting-Started`, or `[[Getting Started]]`) that is not beside the linking page is looked up everywhere.
  */
 export class WikiIndex {
   readonly root: string;
+  /** The folder is a GitHub wiki: bare page names resolve anywhere in it. */
+  readonly github: boolean;
   private readonly files: Set<string>;
   private readonly filesLower = new Map<string, string>();
   private readonly pages = new Map<string, string>();
+  /** Page by its own name, shallowest first, for GitHub wikis. */
+  private readonly byName = new Map<string, string>();
 
-  constructor(root: string, files: Iterable<string>) {
+  constructor(root: string, files: Iterable<string>, options: WikiIndexOptions = {}) {
     this.root = normalize(root).replace(/\/$/, '') || '/';
     this.files = new Set(files);
+    this.github = options.github ?? isGitHubWiki(this.files);
     for (const f of this.files) {
       const lower = f.toLowerCase();
       if (!this.filesLower.has(lower)) this.filesLower.set(lower, f);
       if (isMarkdownFile(f)) {
         const key = pageKey(stripMarkdownExt(f));
         if (!this.pages.has(key)) this.pages.set(key, f);
+      }
+    }
+    if (this.github) {
+      const depth = (f: string): number => f.split('/').length;
+      const pages = [...this.files].filter(isMarkdownFile).sort((a, b) => depth(a) - depth(b) || (a < b ? -1 : 1));
+      for (const f of pages) {
+        const key = pageKey(stripMarkdownExt(f.slice(f.lastIndexOf('/') + 1)));
+        if (!this.byName.has(key)) this.byName.set(key, f);
       }
     }
   }
@@ -49,9 +71,22 @@ export class WikiIndex {
     return this.files.has(rel);
   }
 
+  /** Every listed file, root-relative. */
+  listed(): IterableIterator<string> {
+    return this.files.values();
+  }
+
   /** Find the page a root-relative path names, by title. Returns the page file's relative path. */
   findPage(relNoExt: string): string | null {
     return this.pages.get(pageKey(relNoExt)) ?? null;
+  }
+
+  /** In a GitHub wiki, the page a bare name (no folder) refers to, wherever it is. */
+  private findByName(path: string): string | null {
+    if (!this.github) return null;
+    const name = path.replace(/^\.\//, '');
+    if (name.includes('/')) return null;
+    return this.byName.get(pageKey(stripMarkdownExt(name))) ?? null;
   }
 
   private findFile(rel: string): string | null {
@@ -84,7 +119,7 @@ export class WikiIndex {
     const rel = this.target(path.replace(/\/$/, ''), fromRel);
     if (rel === null) return withAnchor({ kind: 'broken' as const, target: path });
 
-    const page = this.findPage(stripMarkdownExt(rel));
+    const page = this.findPage(stripMarkdownExt(rel)) ?? this.findByName(path);
     if (page !== null) return withAnchor({ kind: 'internal' as const, target: this.abs(page) });
 
     const file = isMarkdownFile(rel) ? null : this.findFile(rel);

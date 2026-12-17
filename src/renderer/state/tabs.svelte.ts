@@ -448,6 +448,12 @@ class TabStore {
 
   /** File watcher events for any tab showing that path. */
   async handleFsEvent(event: FsEvent): Promise<void> {
+    // A GitHub wiki's sidebar or footer changed: re-render it, and every open page of that wiki for the footer.
+    const owner = event.kind !== 'unlink' ? wikis.chromeOwner(event.path) : undefined;
+    if (owner) {
+      await wikis.loadChrome(owner);
+      await this.reloadWiki(owner);
+    }
     for (const tab of this.tabs.filter((t) => samePath(t.path, event.path))) {
       if (event.kind === 'unlink') tab.gone = true;
       else await this.reload(tab, { notify: true });
@@ -458,6 +464,13 @@ class TabStore {
   async handleWikiUpdate(snapshot: WikiSnapshot): Promise<void> {
     const view: WikiView | undefined = wikis.update(snapshot);
     if (!view) return;
+    // The sidebar or footer may have been added, removed or renamed.
+    if (view.github || view.chrome.sidebar || view.chrome.footer) await wikis.loadChrome(view);
+    await this.reloadWiki(view);
+  }
+
+  /** Re-render every open page of a wiki, keeping each reader's place. */
+  private async reloadWiki(view: WikiView): Promise<void> {
     const open = this.tabs.filter((t) => t.wikiRoot !== null && samePath(t.wikiRoot, view.root) && t.doc && !t.gone);
     await Promise.all(open.map((t) => this.reload(t, { notify: false })));
   }

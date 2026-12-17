@@ -6,6 +6,7 @@ import { alertsPlugin } from './alerts';
 import { codePlugin } from './code';
 import { structurePlugin } from './structure';
 import { tasksPlugin } from './tasks';
+import { wikiLinksPlugin } from './wikilinks';
 import { tokensText } from './util';
 
 /** GitHub-style heading slug. markdown-it-anchor appends -1, -2… for duplicates, as GitHub does. */
@@ -23,6 +24,7 @@ export function createMarkdown(): MarkdownIt {
   md.use(codePlugin);
   md.use(alertsPlugin);
   md.use(tasksPlugin);
+  md.use(wikiLinksPlugin);
   md.use(anchor, {
     level: [1, 2, 3, 4, 5, 6],
     slugify,
