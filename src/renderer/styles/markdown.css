@@ -417,17 +417,36 @@
   text-decoration: none;
 }
 
-/* Live reload: the first changed block, highlighted briefly. */
+/*
+ * Live reload: the first changed block, highlighted for a moment in the accent colour, then faded out. Drawn with
+ * a background and box shadows only, so nothing around it moves.
+ */
 .changed {
-  margin-left: -12px !important;
-  margin-right: -12px !important;
-  padding: 6px 12px;
-  border-radius: 6px;
-  background: var(--note-bg);
-  box-shadow: inset 0 0 0 1px var(--note-border);
+  --changed-tint: color-mix(in srgb, var(--accent) 15%, transparent);
+  --changed-ring: color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: 4px;
+  background-color: var(--changed-tint);
+  box-shadow: 0 0 0 8px var(--changed-tint);
+  outline: 1.5px solid var(--changed-ring);
+  outline-offset: 8px;
+  animation: changed-in 0.35s ease-out;
+}
+.changed.fading {
+  background-color: transparent;
+  box-shadow: 0 0 0 8px transparent;
+  outline-color: transparent;
   transition:
-    background-color 0.6s ease,
-    box-shadow 0.6s ease;
+    background-color 0.9s ease,
+    box-shadow 0.9s ease,
+    outline-color 0.9s ease;
+}
+@keyframes changed-in {
+  from {
+    background-color: transparent;
+    box-shadow: 0 0 0 2px transparent;
+    outline-color: transparent;
+    outline-offset: 2px;
+  }
 }
 
 /* Broken internal links, blocked links, missing and held-back images. */
@@ -501,7 +520,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .changed {
+  .changed,
+  .changed.fading {
+    animation: none;
     transition: none;
   }
 }

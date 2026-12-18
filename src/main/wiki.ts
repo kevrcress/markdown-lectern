@@ -3,7 +3,7 @@ import type { WebContents } from 'electron';
 import type { Dirent, Stats } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { isMarkdownFile, wikiTitle, type WikiListingEntry } from '@lectern/renderer-core/wiki';
+import { isGitHubWikiChrome, isMarkdownFile, wikiTitle, type WikiListingEntry } from '@lectern/renderer-core/wiki';
 import { IPC, type FsEvent, type FsEventKind, type SearchResponse, type WikiSnapshot } from '../shared/api';
 import { canonical, grantedRealPath, inside } from './grants';
 import { decodeText } from './text';
@@ -219,6 +219,11 @@ async function indexPage(wiki: Wiki, rel: string): Promise<void> {
   const seq = (wiki.indexSeq.get(rel) ?? 0) + 1;
   wiki.indexSeq.set(rel, seq);
   const current = (): boolean => wiki.indexSeq.get(rel) === seq;
+  // GitHub wiki chrome is not a page: kept out of search as it is out of the tree.
+  if (!wiki.snapshot.showHidden && isGitHubWikiChrome(rel)) {
+    forget(wiki, rel);
+    return;
+  }
   // The canonical target must stay inside the wiki: a symlinked page pointing elsewhere is neither read
   // nor indexed.
   const real = within(wiki.root, path.join(wiki.root, rel));

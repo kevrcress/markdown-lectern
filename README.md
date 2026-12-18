@@ -87,7 +87,7 @@ Choose **File › Open Folder…** (⇧⌘O / Ctrl+Shift+O), or drag a folder on
 
 ### Reading while you edit
 
-Lectern watches what you open. Save the file in your editor and the page updates in place without losing your position. The **Reloaded from disk** message offers **Show change**, which scrolls to the first changed section and highlights it.
+Lectern watches what you open. Save the file in your editor and the page updates in place without losing your position. If the first changed section is on screen, it is highlighted where it is; either way, the **Reloaded from disk** message offers **Show change**, which scrolls to it and highlights it.
 
 - **Open in editor** (⌘E / Ctrl+E, or the button in the top bar) opens the file in your text editor. Set your editor in [Settings](#settings).
 - **Reload from disk** (⌘R / Ctrl+R) re-reads the file.

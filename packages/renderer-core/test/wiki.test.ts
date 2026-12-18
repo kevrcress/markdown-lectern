@@ -267,4 +267,23 @@ describe('hidden folders in the tree', () => {
     expect(pages(true)).toContain('.claude/skills/review/SKILL.md');
     expect(pages(true)).not.toContain('.attachments/notes.md');
   });
+
+  it('leave out GitHub wiki chrome (_Sidebar, _Footer, _Header) unless hidden pages are shown', async () => {
+    const { buildTree, flattenPages, isGitHubWikiChrome } = await import('../src/wiki/index');
+    const listing = [
+      { path: 'Home.md', kind: 'file' as const },
+      { path: '_Sidebar.md', kind: 'file' as const },
+      { path: '_footer.markdown', kind: 'file' as const },
+      { path: 'Guides', kind: 'dir' as const },
+      { path: 'Guides/_Header.md', kind: 'file' as const },
+      { path: 'Guides/_Notes.md', kind: 'file' as const },
+    ];
+    const pages = (showHidden: boolean): string[] =>
+      flattenPages(buildTree(listing, {}, { showHidden })).map((n) => n.page ?? '');
+    expect(pages(false)).toEqual(['Guides/_Notes.md', 'Home.md']);
+    expect(pages(true)).toEqual(expect.arrayContaining(['_Sidebar.md', '_footer.markdown', 'Guides/_Header.md']));
+    expect(isGitHubWikiChrome('Guides/_Header.md')).toBe(true);
+    expect(isGitHubWikiChrome('_Sidebar-Old.md')).toBe(false);
+    expect(isGitHubWikiChrome('_Sidebar.txt')).toBe(false);
+  });
 });

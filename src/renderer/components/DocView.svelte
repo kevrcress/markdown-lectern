@@ -173,18 +173,35 @@
     };
   }
 
-  function flash(line: number): void {
-    if (!body) return;
-    // The changed block, or the nearest block that starts before it.
+  let flashTimers: number[] = [];
+
+  /**
+   * Highlight the changed block, or the nearest block that starts before it: shown for a moment, then faded out.
+   * With `inViewOnly`, nothing scrolls and a block that is not on screen is left alone.
+   */
+  function flash(line: number, inViewOnly = false): void {
+    if (!body || !scroller) return;
     let target: HTMLElement | null = null;
     for (const el of body.querySelectorAll<HTMLElement>(':scope > [data-line]')) {
       if (Number(el.dataset['line']) <= line) target = el;
       else break;
     }
     if (!target) return;
-    scrollToEl(target, true);
-    target.classList.add('changed');
-    window.setTimeout(() => target?.classList.remove('changed'), 2400);
+    if (inViewOnly) {
+      const r = target.getBoundingClientRect();
+      const s = scroller.getBoundingClientRect();
+      if (r.bottom <= s.top || r.top >= s.bottom) return;
+    } else {
+      scrollToEl(target, true);
+    }
+    for (const t of flashTimers) window.clearTimeout(t);
+    for (const el of body.querySelectorAll('.changed')) el.classList.remove('changed', 'fading');
+    const el = target;
+    el.classList.add('changed');
+    flashTimers = [
+      window.setTimeout(() => el.classList.add('fading'), 2200),
+      window.setTimeout(() => el.classList.remove('changed', 'fading'), 3200),
+    ];
   }
 
   export function afterRender(opts: {
@@ -192,6 +209,7 @@
     restore?: ScrollAnchor;
     scrollTop?: number;
     flashLine?: number | null;
+    flashLineInView?: number | null;
   }): void {
     popover = null;
     if (!scroller) return;
@@ -206,6 +224,7 @@
       scroller.scrollTop = opts.scrollTop;
     }
     if (opts.flashLine != null) flash(opts.flashLine);
+    else if (opts.flashLineInView != null) flash(opts.flashLineInView, true);
     spy();
   }
 

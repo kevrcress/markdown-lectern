@@ -1,4 +1,4 @@
-import { decodeAdoName, isMarkdownFile, parseOrder, stripMarkdownExt } from './names';
+import { decodeAdoName, isGitHubWikiChrome, isMarkdownFile, parseOrder, stripMarkdownExt } from './names';
 
 /** One entry of a recursive folder listing, relative to the wiki root, forward slashes. */
 export interface WikiListingEntry {
@@ -43,8 +43,9 @@ function nameOf(path: string): string {
 /**
  * Build the page tree. `orders` maps a folder's relative path ('' for the root) to its `.order` file text.
  * Pages listed in `.order` come first in that order; the rest follow alphabetically by title.
- * Hidden folders (`.git`…) and folders with no Markdown anywhere inside are left out, unless
- * `showHidden` is set; `.attachments` and `node_modules` are always left out.
+ * Hidden folders (`.git`…), GitHub wiki chrome (`_Sidebar.md`, `_Footer.md`, `_Header.md`) and folders with
+ * no Markdown anywhere inside are left out, unless `showHidden` is set; `.attachments` and `node_modules` are
+ * always left out.
  */
 export function buildTree(
   listing: readonly WikiListingEntry[],
@@ -68,6 +69,7 @@ export function buildTree(
     const byStem = new Map<string, { page?: string; dir?: string }>();
     for (const f of files.get(dir) ?? []) {
       if (!isMarkdownFile(f)) continue;
+      if (!showHidden && isGitHubWikiChrome(f)) continue;
       const stem = stripMarkdownExt(nameOf(f));
       byStem.set(stem, { ...byStem.get(stem), page: f });
     }
