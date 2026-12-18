@@ -14,6 +14,7 @@ export interface MenuActions {
   openThemesFolder(): void;
   setLoadRemoteImages(on: boolean): void;
   setShowHiddenFolders(on: boolean): void;
+  setFolderReadmeAsPage(on: boolean): void;
 }
 
 function send(command: MenuCommand): void {
@@ -96,6 +97,12 @@ export function buildMenu(settings: Settings, actions: MenuActions, dev: boolean
           type: 'checkbox',
           checked: settings.showHiddenFolders,
           click: (item) => actions.setShowHiddenFolders(item.checked),
+        },
+        {
+          label: 'Use README as Folder Page',
+          type: 'checkbox',
+          checked: settings.folderReadmeAsPage,
+          click: (item) => actions.setFolderReadmeAsPage(item.checked),
         },
         ...(dev ? [{ type: 'separator' as const }, { role: 'toggleDevTools' as const }] : []),
         { type: 'separator' },

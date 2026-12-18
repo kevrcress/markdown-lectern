@@ -18,6 +18,21 @@ export function isGitHubWikiChrome(path: string): boolean {
   return GITHUB_WIKI_CHROME.test(path.slice(path.lastIndexOf('/') + 1));
 }
 
+const FOLDER_INDEX = /^(readme|index)$/i;
+
+/** A folder's index page by name: `README.md`, `index.md` (any case, any Markdown extension). Takes a name or path. */
+export function isFolderIndexName(path: string): boolean {
+  const name = path.slice(path.lastIndexOf('/') + 1);
+  return isMarkdownFile(name) && FOLDER_INDEX.test(stripMarkdownExt(name));
+}
+
+/** The folder index page to use among a folder's files: README before index, or null. */
+export function pickFolderIndex(files: readonly string[]): string | null {
+  const candidates = files.filter(isFolderIndexName);
+  const readme = candidates.find((f) => /^readme\./i.test(f.slice(f.lastIndexOf('/') + 1)));
+  return readme ?? candidates[0] ?? null;
+}
+
 /** File name without a Markdown extension. */
 export function stripMarkdownExt(name: string): string {
   return name.replace(MD_EXT, '');

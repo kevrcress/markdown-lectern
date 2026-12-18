@@ -2,11 +2,13 @@ import { dirname, join, normalize, safeDecode, schemeOf, splitHref } from '../pa
 import { defaultResolveLink } from '../resolve';
 import type { ImageResolution, LinkResolution } from '../types';
 import { isGitHubWiki } from './github';
-import { decodeAdoName, isMarkdownFile, pageKey, stripMarkdownExt } from './names';
+import { decodeAdoName, isFolderIndexName, isMarkdownFile, pageKey, stripMarkdownExt } from './names';
 
 export interface WikiIndexOptions {
   /** Treat the folder as a GitHub wiki. Detected from the files when left out ({@link isGitHubWiki}). */
   readonly github?: boolean;
+  /** A folder's `README.md` / `index.md` is the folder's page: `folder/` links reach it, crumbs leave it out. */
+  readonly readmeAsPage?: boolean;
 }
 
 /**
@@ -26,6 +28,8 @@ export class WikiIndex {
   readonly root: string;
   /** The folder is a GitHub wiki: bare page names resolve anywhere in it. */
   readonly github: boolean;
+  /** A folder's README (or index) is the folder's own page. */
+  readonly readmeAsPage: boolean;
   private readonly files: Set<string>;
   private readonly filesLower = new Map<string, string>();
   private readonly pages = new Map<string, string>();
@@ -36,6 +40,7 @@ export class WikiIndex {
     this.root = normalize(root).replace(/\/$/, '') || '/';
     this.files = new Set(files);
     this.github = options.github ?? isGitHubWiki(this.files);
+    this.readmeAsPage = options.readmeAsPage === true;
     for (const f of this.files) {
       const lower = f.toLowerCase();
       if (!this.filesLower.has(lower)) this.filesLower.set(lower, f);
@@ -81,6 +86,18 @@ export class WikiIndex {
     return this.pages.get(pageKey(relNoExt)) ?? null;
   }
 
+  /** With README as folder page, the page a link to a folder (`guides/`, `guides`) reaches: its README or index. */
+  private findFolderPage(rel: string): string | null {
+    if (!this.readmeAsPage || rel === '') return null;
+    return this.findPage(`${rel}/README`) ?? this.findPage(`${rel}/index`);
+  }
+
+  /** Whether a page is its folder's README (or index) standing in for the folder, with no `Folder.md` beside it. */
+  isFolderPage(pageRel: string): boolean {
+    if (!this.readmeAsPage || !pageRel.includes('/') || !isFolderIndexName(pageRel)) return false;
+    return this.findPage(pageRel.slice(0, pageRel.lastIndexOf('/'))) === null;
+  }
+
   /** In a GitHub wiki, the page a bare name (no folder) refers to, wherever it is. */
   private findByName(path: string): string | null {
     if (!this.github) return null;
@@ -119,7 +136,7 @@ export class WikiIndex {
     const rel = this.target(path.replace(/\/$/, ''), fromRel);
     if (rel === null) return withAnchor({ kind: 'broken' as const, target: path });
 
-    const page = this.findPage(stripMarkdownExt(rel)) ?? this.findByName(path);
+    const page = this.findPage(stripMarkdownExt(rel)) ?? this.findByName(path) ?? this.findFolderPage(rel);
     if (page !== null) return withAnchor({ kind: 'internal' as const, target: this.abs(page) });
 
     const file = isMarkdownFile(rel) ? null : this.findFile(rel);
@@ -158,9 +175,9 @@ export class WikiIndex {
 
   /** Breadcrumb titles from the root down to a page: `['Runbooks', 'Deploying a service']`. */
   crumbs(pageRel: string): string[] {
-    return pageRel
-      .split('/')
-      .filter((s) => s !== '')
-      .map((s) => decodeAdoName(s));
+    const segments = pageRel.split('/').filter((s) => s !== '');
+    // A folder's README standing in for the folder is titled by the folder.
+    if (this.isFolderPage(pageRel)) segments.pop();
+    return segments.map((s) => decodeAdoName(s));
   }
 }

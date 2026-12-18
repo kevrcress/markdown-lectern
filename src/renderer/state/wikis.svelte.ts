@@ -28,21 +28,29 @@ export interface WikiView {
   readonly github: boolean;
   /** Rendered `_Sidebar` (shown above the page tree) and `_Footer` (under every page) of a GitHub wiki. */
   chrome: { sidebar: string | null; footer: string | null };
+  /** The listing this view was built from, to rebuild it when a setting changes. */
+  readonly snapshot: WikiSnapshot;
 }
 
 function build(snapshot: WikiSnapshot, expanded: string[], chrome: WikiView['chrome']): WikiView {
   const files = snapshot.listing.filter((e) => e.kind === 'file').map((e) => e.path);
   const github = isGitHubWiki(files);
+  const readmeAsPage = ui.settings.folderReadmeAsPage;
   return {
     root: snapshot.root,
     title: snapshot.title,
-    tree: buildTree(snapshot.listing, snapshot.orders, { showHidden: snapshot.showHidden, homeFirst: github }),
-    index: new WikiIndex(snapshot.root, files, { github }),
+    tree: buildTree(snapshot.listing, snapshot.orders, {
+      showHidden: snapshot.showHidden,
+      homeFirst: github,
+      readmeAsPage,
+    }),
+    index: new WikiIndex(snapshot.root, files, { github, readmeAsPage }),
     truncated: snapshot.truncated,
     filesTruncated: snapshot.filesTruncated,
     expanded,
     github,
     chrome: github ? chrome : { sidebar: null, footer: null },
+    snapshot,
   };
 }
 
@@ -110,6 +118,11 @@ class WikiStore {
     if (!current) return undefined;
     this.views[i] = build(snapshot, current.expanded, current.chrome);
     return this.views[i];
+  }
+
+  /** Rebuild every open wiki from its last listing, for a setting that changes the tree or link rules. */
+  rebuildAll(): void {
+    this.views = this.views.map((v) => build(v.snapshot, v.expanded, v.chrome));
   }
 
   /** Whether `path` is the `_Sidebar` or `_Footer` file of a GitHub wiki open in this window. */

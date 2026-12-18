@@ -535,8 +535,11 @@
       }),
       window.lectern.onSettings((settings) => {
         const remoteChanged = settings.loadRemoteImages !== ui.settings.loadRemoteImages;
+        const readmeChanged = settings.folderReadmeAsPage !== ui.settings.folderReadmeAsPage;
         ui.settings = settings;
-        if (remoteChanged) void tabs.rerenderAll();
+        // README as folder page changes the tree, titles and where folder links lead: rebuild, then re-render.
+        if (readmeChanged) wikis.rebuildAll();
+        if (remoteChanged || readmeChanged) void tabs.rerenderAll();
       }),
       window.lectern.win.onMaximized((m) => {
         ui.maximized = m;

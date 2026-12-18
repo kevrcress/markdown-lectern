@@ -8,7 +8,12 @@ export interface Toast {
 }
 
 // Typed constants (not `as` casts), so a field added to these types must be added here too.
-const DEFAULT_SETTINGS: Settings = { editorCommand: null, loadRemoteImages: false, showHiddenFolders: false };
+const DEFAULT_SETTINGS: Settings = {
+  editorCommand: null,
+  loadRemoteImages: false,
+  showHiddenFolders: false,
+  folderReadmeAsPage: true,
+};
 const DEFAULT_PERSISTED: PersistedState = {
   theme: 'paper',
   reader: {},

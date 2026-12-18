@@ -66,6 +66,7 @@ Choose **File › Open Folder…** (⇧⌘O / Ctrl+Shift+O), or drag a folder on
 
 - Click a page's name to open it. Click the arrow beside a folder to expand it. A page that also has sub-pages opens on its name and expands on its arrow.
 - The current page's headings appear nested under it in the tree.
+- A folder's `README.md` (or `index.md`) is the folder's own page, as on GitHub: click the folder's name to read it. A `README.md` at the top of the folder is listed first. To list each README as a page of its own instead, turn off **View › Use README as Folder Page**.
 - The line above the title shows where you are: `Wiki / Folder / Page`.
 - Azure DevOps wikis work as they do in Azure DevOps: page order from `.order`, readable page names, `[[_TOC_]]`, `::: mermaid` and `/.attachments` images. See [Azure DevOps wikis](#azure-devops-wikis).
 - GitHub wikis work as they do on GitHub: `[[Page]]` links, `Home` as the front page, and the wiki's own `_Sidebar` and `_Footer`. See [GitHub wikis](#github-wikis).
@@ -324,15 +325,17 @@ In a wiki, **Use this theme only for “…”** gives that wiki its own theme. 
 {
   "editorCommand": null,
   "loadRemoteImages": false,
-  "showHiddenFolders": false
+  "showHiddenFolders": false,
+  "folderReadmeAsPage": true
 }
 ```
 
-| Key                 | Default | Meaning                                                                                                                                                                                                                                                                                                                                                                                    |
-| ------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `editorCommand`     | `null`  | Command for **Open in editor** (⌘E). The file path is appended. Examples: `"code"`, `"code --reuse-window"`, `"subl -w"`, `"\"C:\\Program Files\\Notepad++\\notepad++.exe\""`. With `null`, macOS opens the default text editor (`open -t`) and Windows opens the app you chose for `.txt` files, falling back to Notepad. On Windows, `.cmd` launchers such as VS Code's `code` work too. |
-| `loadRemoteImages`  | `false` | Load `http(s)` images in documents. Also toggled by **View › Load Remote Images**. When off, each remote image shows a placeholder with a **Load images** button for that window.                                                                                                                                                                                                          |
-| `showHiddenFolders` | `false` | Scan and show hidden folders such as `.github` or `.claude` in opened folders. Also toggled by **View › Show Hidden Folders**; open folders update at once. `.git`, `.svn`, `.hg` and `.attachments` stay out of the tree either way.                                                                                                                                                      |
+| Key                  | Default | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| -------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `editorCommand`      | `null`  | Command for **Open in editor** (⌘E). The file path is appended. Examples: `"code"`, `"code --reuse-window"`, `"subl -w"`, `"\"C:\\Program Files\\Notepad++\\notepad++.exe\""`. With `null`, macOS opens the default text editor (`open -t`) and Windows opens the app you chose for `.txt` files, falling back to Notepad. On Windows, `.cmd` launchers such as VS Code's `code` work too.                                                                                             |
+| `loadRemoteImages`   | `false` | Load `http(s)` images in documents. Also toggled by **View › Load Remote Images**. When off, each remote image shows a placeholder with a **Load images** button for that window.                                                                                                                                                                                                                                                                                                      |
+| `showHiddenFolders`  | `false` | Scan and show hidden folders such as `.github` or `.claude` in opened folders. Also toggled by **View › Show Hidden Folders**; open folders update at once. `.git`, `.svn`, `.hg` and `.attachments` stay out of the tree either way.                                                                                                                                                                                                                                                  |
+| `folderReadmeAsPage` | `true`  | A folder's `README.md` (or `index.md`, if it has no README) is the folder's own page: clicking the folder opens it, links to the folder (`guides/`) reach it, and quick open and breadcrumbs call it by the folder's name. A `README.md` at the root is listed first unless a root `.order` sets the order. Where an Azure DevOps `Folder.md` sits beside the folder, that stays the folder's page. Also toggled by **View › Use README as Folder Page**; open folders update at once. |
 
 ## Azure DevOps wikis
 
@@ -437,6 +440,7 @@ npm run test:e2e
 - `packages/renderer-core/test/`: every element in the design's rendering list, hostile HTML, theme parsing and fallback, preset contrast, Azure DevOps names, tree order and link resolution against `fixtures/sample-wiki`, and GitHub wiki links against `fixtures/github-wiki`
 - `src/**/*.test.ts`: asset URLs, granted folders, path acceptance, editor command parsing, wiki scanning and quick-open ranking
 - `e2e/smoke.spec.ts`: launches the built app against a throwaway profile (`LECTERN_USER_DATA`) and checks the wiki tree, navigation, Mermaid, external links, quick open, themes, theme editing, keyboard navigation and the narrow-window drawer
+- `e2e/folder-readme.spec.ts`: a folder's README opens as the folder's page, and **View › Use README as Folder Page** lists READMEs as pages again
 - `e2e/live-reload.spec.ts` and `e2e/github-wiki.spec.ts`: on copies of the fixtures, an on-screen edit is highlighted in place; a GitHub wiki opens on Home with its sidebar and footer, `[[Page]]` links open pages wherever they live, and editing `_Footer.md` updates the open page
 
 ## Known limitations

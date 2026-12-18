@@ -1,6 +1,6 @@
 import MiniSearch from 'minisearch';
 import { extractOutline } from '@lectern/renderer-core/headings';
-import { decodeAdoName, stripMarkdownExt } from '@lectern/renderer-core/wiki';
+import { decodeAdoName, isFolderIndexName, stripMarkdownExt } from '@lectern/renderer-core/wiki';
 import type { SearchResult } from '../shared/api';
 
 /**
@@ -24,6 +24,11 @@ interface PageDoc {
   readonly where: string;
   readonly headings: readonly { readonly text: string; readonly id: string }[];
   readonly text: string;
+}
+
+/** The path that names a page: a folder's README stands for the folder when README is the folder's page. */
+function namingPath(rel: string, readmeAsPage: boolean): string {
+  return readmeAsPage && rel.includes('/') && isFolderIndexName(rel) ? rel.slice(0, rel.lastIndexOf('/')) : rel;
 }
 
 function titleOf(rel: string): string {
@@ -88,7 +93,21 @@ export class WikiSearch {
   constructor(
     private readonly root: string,
     private readonly title: string,
+    private readmeAsPage = false,
   ) {}
+
+  /** Follow the "Use README as Folder Page" setting: a folder's README is titled by its folder, or as itself. */
+  setReadmeAsPage(on: boolean): void {
+    if (on === this.readmeAsPage) return;
+    this.readmeAsPage = on;
+    for (const doc of [...this.docs.values()]) {
+      const named = namingPath(doc.id, on);
+      const next: PageDoc = { ...doc, title: titleOf(named), where: whereOf(named, this.title) };
+      this.mini.discard(doc.id);
+      this.docs.set(doc.id, next);
+      this.mini.add(next);
+    }
+  }
 
   get size(): number {
     return this.docs.size;
@@ -97,10 +116,11 @@ export class WikiSearch {
   /** Add or replace a page from its Markdown source. */
   upsert(rel: string, markdown: string): void {
     const outline = extractOutline(markdown);
+    const named = namingPath(rel, this.readmeAsPage);
     const doc: PageDoc = {
       id: rel,
-      title: titleOf(rel),
-      where: whereOf(rel, this.title),
+      title: titleOf(named),
+      where: whereOf(named, this.title),
       headings: outline.headings.map((h) => ({ text: h.text, id: h.id })),
       text: outline.text,
     };

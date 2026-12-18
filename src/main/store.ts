@@ -11,7 +11,12 @@ import type { BookmarkItem, PersistedState, PinnedItem, RecentItem, Settings } f
  * user's documents.
  */
 
-const DEFAULT_SETTINGS: Settings = { editorCommand: null, loadRemoteImages: false, showHiddenFolders: false };
+const DEFAULT_SETTINGS: Settings = {
+  editorCommand: null,
+  loadRemoteImages: false,
+  showHiddenFolders: false,
+  folderReadmeAsPage: true,
+};
 const DEFAULT_STATE: PersistedState = {
   theme: 'paper',
   reader: {},
@@ -91,6 +96,7 @@ function parseSettings(raw: unknown): Settings {
     editorCommand: typeof cmd === 'string' && cmd.trim() !== '' ? cmd.trim() : null,
     loadRemoteImages: raw['loadRemoteImages'] === true,
     showHiddenFolders: raw['showHiddenFolders'] === true,
+    folderReadmeAsPage: raw['folderReadmeAsPage'] !== false,
   };
 }
 
