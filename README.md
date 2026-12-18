@@ -18,6 +18,7 @@ The design (layout, tokens, components, interactions) lives in [`docs/design/HAN
 
 ## Contents
 
+- [A quick tour](#a-quick-tour)
 - [Using Markdown Lectern](#using-markdown-lectern)
 - [Building from source](#building-from-source)
 - [Building installers](#building-installers)
@@ -31,6 +32,34 @@ The design (layout, tokens, components, interactions) lives in [`docs/design/HAN
 - [Project layout](#project-layout)
 - [Testing](#testing)
 - [Known limitations](#known-limitations)
+
+## A quick tour
+
+**Browse a docs folder like a website.** Open any folder of Markdown, such as a repo's `docs`, a GitHub wiki or an Azure DevOps wiki, and get a page tree, an outline of the current page, and rendered diagrams.
+
+![Lectern showing the pull requests page of an engineering playbook, with the page tree on the left and a sequence diagram in the page](docs/images/tour/1-browse.png)
+
+**Find anything in a keystroke.** ⌘K (Ctrl+K on Windows) searches page titles, headings and full text.
+
+![Quick open listing pages, headings and text matches for "threat model"](docs/images/tour/2-quick-open.png)
+
+**Keep writing in the editor you already use.** Save, and Lectern reloads the page in place and highlights what changed.
+
+![A sentence typed in a code editor appearing, highlighted, in Lectern's rendered page beside it](docs/images/tour/3-live-reload.png)
+
+**New pages show up at once.** Save a new file anywhere in the folder and it appears in the sidebar.
+
+![A new secrets-rotation.md file in a code editor, and a "secrets rotation" entry appearing in Lectern's page tree](docs/images/tour/4-new-page.png)
+
+**Export a whole folder as one PDF.** You get a title page, a table of contents, bookmarks, and links that work inside the PDF.
+
+![A 65-page code-reviews.pdf with its bookmarks panel and page thumbnails](docs/images/tour/5-pdf-export.png)
+
+**Make it yours.** Pick one of three built-in themes, or build your own in the in-app theme editor.
+
+![The Broadsheet theme applied, with the theme editor open beside the page](docs/images/tour/6-themes.png)
+
+Demo content: the [Microsoft Code-With Engineering Playbook](https://github.com/microsoft/code-with-engineering-playbook), licensed CC BY 4.0.
 
 ## Using Markdown Lectern
 
