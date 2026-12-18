@@ -420,6 +420,51 @@ body {
 .rail-bookmarks .rail-label {
   padding-left: 8px;
 }
+
+/* A GitHub wiki's own sidebar (`_Sidebar.md`) above the page tree: compact, rendered Markdown. */
+.wiki-sidebar {
+  flex: none;
+  max-height: 35vh;
+  overflow-y: auto;
+  margin: 0 12px 10px;
+  padding: 2px 8px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.wiki-sidebar :is(h1, h2, h3, h4, h5, h6) {
+  margin: 10px 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.wiki-sidebar :is(p, ul, ol) {
+  margin: 4px 0;
+}
+.wiki-sidebar :is(ul, ol) {
+  padding-left: 16px;
+}
+.wiki-sidebar li {
+  margin: 2px 0;
+}
+.wiki-sidebar a {
+  color: var(--link);
+  text-decoration: none;
+}
+.wiki-sidebar a:hover {
+  text-decoration: underline;
+}
+.wiki-sidebar a.broken {
+  color: var(--warn-text);
+}
+.wiki-sidebar img {
+  max-width: 100%;
+  height: auto;
+}
 .rail-bookmarks .row svg {
   color: var(--accent);
 }

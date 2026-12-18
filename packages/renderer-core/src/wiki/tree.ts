@@ -1,3 +1,4 @@
+import { isHomePage } from './github';
 import { decodeAdoName, isGitHubWikiChrome, isMarkdownFile, parseOrder, stripMarkdownExt } from './names';
 
 /** One entry of a recursive folder listing, relative to the wiki root, forward slashes. */
@@ -29,6 +30,8 @@ function isHidden(name: string, showHidden: boolean): boolean {
 export interface TreeOptions {
   /** Show hidden folders and pages (`.github`, `.claude`…), as the "Show Hidden Folders" setting does. */
   readonly showHidden?: boolean;
+  /** A GitHub wiki: the root `Home` page comes first, as the wiki's front page. */
+  readonly homeFirst?: boolean;
 }
 
 function parentOf(path: string): string {
@@ -100,10 +103,13 @@ export function buildTree(
       const loose = decodeAdoName(key).toLowerCase();
       if (!rank.has(loose)) rank.set(loose, i);
     });
+    const home = (n: WikiNode): boolean =>
+      dir === '' && opts.homeFirst === true && n.page !== undefined && isHomePage(n.page);
     const rankOf = (stem: string): number =>
       rank.get(stem) ?? rank.get(decodeAdoName(stem).toLowerCase()) ?? Number.POSITIVE_INFINITY;
 
     nodes.sort((a, b) => {
+      if (home(a.node) !== home(b.node)) return home(a.node) ? -1 : 1;
       const ra = rankOf(a.stem);
       const rb = rankOf(b.stem);
       if (ra !== rb) return ra - rb;

@@ -2,11 +2,12 @@
 
 <img src="build/icon-1024.png" alt="Markdown Lectern icon: an open book on a lectern" width="128">
 
-A read-only Markdown viewer for macOS and Windows. Open a single `.md` file, or open a documentation folder (including an Azure DevOps wiki) and browse it like a docs site. Lectern never writes to your documents.
+A read-only Markdown viewer for macOS and Windows. Open a single `.md` file, or open a documentation folder (including a GitHub or Azure DevOps wiki) and browse it like a docs site. Lectern never writes to your documents.
 
 - Single files and wiki folders, in tabs; a tab drags out into its own window
 - Live reload that keeps your place, highlights what changed, and survives files being moved or deleted
 - Page tree that follows Azure DevOps `.order` files, folder/page pairs and encoded file names
+- GitHub wikis read as they do on GitHub: `[[Page]]` links, Home first, `_Sidebar` and `_Footer`
 - Quick open (⌘K / Ctrl+K) over page titles, headings and full text
 - Print, or export a clean PDF that keeps headings with their text and never clips code or tables
 - Three built-in themes plus your own themes as JSON or CSS files, hot-reloaded, with an in-app editor
@@ -24,6 +25,7 @@ The design (layout, tokens, components, interactions) lives in [`docs/design/HAN
 - [Themes](#themes)
 - [Settings](#settings)
 - [Azure DevOps wikis](#azure-devops-wikis)
+- [GitHub wikis](#github-wikis)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Security model](#security-model)
 - [Project layout](#project-layout)
@@ -66,6 +68,7 @@ Choose **File › Open Folder…** (⇧⌘O / Ctrl+Shift+O), or drag a folder on
 - The current page's headings appear nested under it in the tree.
 - The line above the title shows where you are: `Wiki / Folder / Page`.
 - Azure DevOps wikis work as they do in Azure DevOps: page order from `.order`, readable page names, `[[_TOC_]]`, `::: mermaid` and `/.attachments` images. See [Azure DevOps wikis](#azure-devops-wikis).
+- GitHub wikis work as they do on GitHub: `[[Page]]` links, `Home` as the front page, and the wiki's own `_Sidebar` and `_Footer`. See [GitHub wikis](#github-wikis).
 - To keep a wiki on the start screen, click the pin next to its name at the top of the sidebar.
 
 ### Find your way around
@@ -348,6 +351,17 @@ Folders with no Markdown in them are left out of the tree. Hidden folders (`.git
 
 A scan lists up to 20,000 Markdown pages, breadth-first, so every top-level folder appears before any one folder's depths. Only Markdown files count towards that limit. Folders (up to 50,000) and other files such as images (up to 50,000) have their own limits: other files are listed only so links and images to them can be checked, and running out of room for them never hides a page. If pages had to be left out, the app says so.
 
+## GitHub wikis
+
+Clone the wiki (`git clone https://github.com/OWNER/REPO.wiki.git`) and open its folder. Lectern treats a folder as a GitHub wiki when it has a top-level `Home` page or `_Sidebar` / `_Footer` file and no top-level `.order` (that makes it an Azure DevOps wiki). It then follows GitHub's conventions:
+
+- **Home first:** `Home.md` is the first page in the tree and the page the wiki opens on.
+- **`[[Page Name]]` links**, also written `[[Link text|Page Name]]` or `[[Page Name#Heading]]`, open the page with that name. As on GitHub, page names are one namespace: a bare name finds the page wherever it sits in the wiki, matching case-insensitively, with spaces and hyphens treated alike. Ordinary links such as `[text](Page-Name)` work the same way.
+- **`[[Text|https://…]]`** links to a website, and **`[[images/logo.png]]`** or `[[Alt text|images/logo.png]]` shows an image.
+- **`_Sidebar.md`** is shown above the page tree, and **`_Footer.md`** under every page. Neither is listed as a page or searched, unless **View › Show Hidden Folders** is on. Both update when you save them.
+
+A link written as `[[1]](https://…)` stays an ordinary link whose text is `[1]`.
+
 ## Keyboard shortcuts
 
 | Action                             | macOS        | Windows                   |
@@ -395,12 +409,12 @@ packages/renderer-core/   Framework-free rendering library (no Electron or Node 
   src/highlight.ts          Shiki, lazy grammars, design syntax classes
   src/sanitize.ts           DOMPurify configuration, link and image resolution
   src/themes/               Presets, JSON and CSS theme parsing, fallback, contrast
-  src/wiki/                 Azure DevOps names, .order, page tree, WikiIndex link resolution
+  src/wiki/                 Azure DevOps and GitHub wiki names, .order, page tree, WikiIndex link resolution
 src/main/                 Electron main process: windows, menus, IPC, protocols, watching, search, store
 src/preload/              The window.lectern bridge
 src/renderer/             Svelte 5 UI (App.svelte, components/, state/, styles/)
 src/shared/               Types and constants shared by main, preload and renderer
-fixtures/                 Rendering sample, hostile HTML sample, sample Azure DevOps wiki
+fixtures/                 Rendering sample, hostile HTML sample, sample Azure DevOps and GitHub wikis
 e2e/                      Playwright smoke test
 docs/design/              The approved design handoff, tokens and Markdown styles
 docs/themes/              Example user themes
@@ -420,9 +434,10 @@ npm test
 npm run test:e2e
 ```
 
-- `packages/renderer-core/test/`: every element in the design's rendering list, hostile HTML, theme parsing and fallback, preset contrast, Azure DevOps names, tree order and link resolution against `fixtures/sample-wiki`
+- `packages/renderer-core/test/`: every element in the design's rendering list, hostile HTML, theme parsing and fallback, preset contrast, Azure DevOps names, tree order and link resolution against `fixtures/sample-wiki`, and GitHub wiki links against `fixtures/github-wiki`
 - `src/**/*.test.ts`: asset URLs, granted folders, path acceptance, editor command parsing, wiki scanning and quick-open ranking
 - `e2e/smoke.spec.ts`: launches the built app against a throwaway profile (`LECTERN_USER_DATA`) and checks the wiki tree, navigation, Mermaid, external links, quick open, themes, theme editing, keyboard navigation and the narrow-window drawer
+- `e2e/live-reload.spec.ts` and `e2e/github-wiki.spec.ts`: on copies of the fixtures, an on-screen edit is highlighted in place; a GitHub wiki opens on Home with its sidebar and footer, `[[Page]]` links open pages wherever they live, and editing `_Footer.md` updates the open page
 
 ## Known limitations
 

@@ -1,6 +1,16 @@
-import { paths } from '@lectern/renderer-core';
-import { buildTree, flattenPages, pathToPage, WikiIndex, type WikiNode } from '@lectern/renderer-core/wiki';
+import { paths, render } from '@lectern/renderer-core';
+import {
+  buildTree,
+  flattenPages,
+  gitHubWikiChromeFile,
+  isGitHubWiki,
+  pathToPage,
+  WikiIndex,
+  type WikiNode,
+} from '@lectern/renderer-core/wiki';
 import type { WikiSnapshot } from '../../shared/api';
+import { wikiContext } from '../doc';
+import { ui } from './ui.svelte';
 
 /** A wiki as the renderer sees it: the tree, a link index, and which folders are expanded in this window. */
 export interface WikiView {
@@ -14,19 +24,35 @@ export interface WikiView {
   readonly filesTruncated: boolean;
   /** Node ids of expanded folders. */
   expanded: string[];
+  /** A GitHub wiki: Home comes first, bare page names resolve anywhere, and `_Sidebar` / `_Footer` are shown. */
+  readonly github: boolean;
+  /** Rendered `_Sidebar` (shown above the page tree) and `_Footer` (under every page) of a GitHub wiki. */
+  chrome: { sidebar: string | null; footer: string | null };
 }
 
-function build(snapshot: WikiSnapshot, expanded: string[]): WikiView {
+function build(snapshot: WikiSnapshot, expanded: string[], chrome: WikiView['chrome']): WikiView {
   const files = snapshot.listing.filter((e) => e.kind === 'file').map((e) => e.path);
+  const github = isGitHubWiki(files);
   return {
     root: snapshot.root,
     title: snapshot.title,
-    tree: buildTree(snapshot.listing, snapshot.orders, { showHidden: snapshot.showHidden }),
-    index: new WikiIndex(snapshot.root, files),
+    tree: buildTree(snapshot.listing, snapshot.orders, { showHidden: snapshot.showHidden, homeFirst: github }),
+    index: new WikiIndex(snapshot.root, files, { github }),
     truncated: snapshot.truncated,
     filesTruncated: snapshot.filesTruncated,
     expanded,
+    github,
+    chrome: github ? chrome : { sidebar: null, footer: null },
   };
+}
+
+const NO_CHROME: WikiView['chrome'] = { sidebar: null, footer: null };
+
+/** The root-level files a GitHub wiki draws around its pages, as root-relative paths. */
+function chromeFiles(view: WikiView): { sidebar: string | null; footer: string | null } {
+  if (!view.github) return { sidebar: null, footer: null };
+  const files = [...view.index.listed()];
+  return { sidebar: gitHubWikiChromeFile(files, 'sidebar'), footer: gitHubWikiChromeFile(files, 'footer') };
 }
 
 /** Roots come from the main process in canonical form, so they compare exactly on every platform. */
@@ -70,8 +96,9 @@ class WikiStore {
       window.lectern.wikiClose(snapshot.root);
       return already;
     }
-    const view = build(snapshot, []);
+    const view = build(snapshot, [], NO_CHROME);
     this.views.push(view);
+    await this.loadChrome(this.get(snapshot.root) ?? view);
     window.lectern.noteRecent({ path: snapshot.root, kind: 'folder', title: snapshot.title });
     return this.get(snapshot.root) ?? view;
   }
@@ -81,8 +108,33 @@ class WikiStore {
     const i = this.views.findIndex((v) => sameRoot(v.root, snapshot.root));
     const current = this.views[i];
     if (!current) return undefined;
-    this.views[i] = build(snapshot, current.expanded);
+    this.views[i] = build(snapshot, current.expanded, current.chrome);
     return this.views[i];
+  }
+
+  /** Whether `path` is the `_Sidebar` or `_Footer` file of a GitHub wiki open in this window. */
+  chromeOwner(path: string): WikiView | undefined {
+    const view = this.containing(path);
+    if (!view?.github) return undefined;
+    const rel = view.index.rel(path);
+    const { sidebar, footer } = chromeFiles(view);
+    return rel !== null && (rel === sidebar || rel === footer) ? view : undefined;
+  }
+
+  /** Read and render a GitHub wiki's `_Sidebar` and `_Footer`, or clear them when the wiki has none. */
+  async loadChrome(view: WikiView): Promise<void> {
+    const files = chromeFiles(view);
+    const renderOne = async (rel: string | null): Promise<string | null> => {
+      if (rel === null) return null;
+      const abs = view.index.abs(rel);
+      const read = await window.lectern.readDocument(abs);
+      if (!read.ok) return null;
+      const result = await render(read.file.text, wikiContext(abs, view, ui.settings.loadRemoteImages));
+      return result.html;
+    };
+    const [sidebar, footer] = await Promise.all([renderOne(files.sidebar), renderOne(files.footer)]);
+    const current = this.get(view.root);
+    if (current) current.chrome = { sidebar, footer };
   }
 
   /** Stop watching a wiki nobody in this window shows any more. */
