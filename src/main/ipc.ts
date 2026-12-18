@@ -137,6 +137,8 @@ async function exportPdf(event: IpcMainInvokeEvent, name: unknown): Promise<Expo
       displayHeaderFooter: true,
       headerTemplate: '<div></div>',
       footerTemplate: PDF_FOOTER,
+      // Chromium builds the outline (PDF bookmarks) from the headings of a tagged PDF only.
+      generateTaggedPDF: true,
       generateDocumentOutline: true,
     });
     await writeFile(result.filePath, data);

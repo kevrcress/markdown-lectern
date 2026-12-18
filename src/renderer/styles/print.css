@@ -30,7 +30,7 @@
   }
 
   /* Everything that is not the document. */
-  .mdv > :not(.col),
+  .mdv > :not(.col, .book-print),
   .mdv .col > :not(.work),
   .mdv .work > :not(.scroll),
   .mdv .scroll > :not(.doc),
@@ -155,5 +155,22 @@
 
   .footnotes {
     break-before: auto;
+  }
+
+  /* "Export Folder as PDF": only the assembled book prints, in place of the open document. */
+  .printing-book .mdv > .col {
+    display: none !important;
+  }
+  .printing-book .mdv > .book-print {
+    position: static;
+    width: auto;
+    visibility: visible;
+  }
+  .book-cover {
+    padding-top: 2.4in;
+  }
+  .book-toc,
+  .book-section.sheet {
+    break-before: page;
   }
 }

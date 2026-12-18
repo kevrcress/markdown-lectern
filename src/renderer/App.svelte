@@ -9,9 +9,13 @@
   import StartView from './components/StartView.svelte';
   import ThemePanel from './components/ThemePanel.svelte';
   import TopBar from './components/TopBar.svelte';
+  import type { WikiNode } from '@lectern/renderer-core/wiki';
+  import { assembleBook, bookEntries, findNode, loadBookPages, MAX_BOOK_PAGES } from './book';
+  import { renderWikiPage } from './doc';
+  import { drawAllDiagrams } from './mermaid';
   import { tabs, type Tab } from './state/tabs.svelte';
   import { dismissToast, showToast, ui } from './state/ui.svelte';
-  import { wikis } from './state/wikis.svelte';
+  import { wikis, type WikiView } from './state/wikis.svelte';
   import { applyThemeTokens, printTheme, readerForTheme, stepSize } from './theme';
 
   const platform = window.lectern.platform;
@@ -249,6 +253,21 @@
         { id: 'reveal', label: revealLabel },
       );
     }
+    const exportable = exportableNode(target);
+    if (exportable) {
+      items.push(
+        { separator: true },
+        {
+          id: 'export-book',
+          // A folder, or a page that stands for its folder (a README inside it), exports as a folder.
+          label:
+            target.kind === 'folder' ||
+            (exportable.node.dir && exportable.node.page?.startsWith(`${exportable.node.dir}/`))
+              ? 'Export Folder as PDF…'
+              : 'Export with Sub-pages as PDF…',
+        },
+      );
+    }
     if (tab) {
       items.push(
         { separator: true },
@@ -278,6 +297,9 @@
         break;
       case 'reveal':
         if (path && !(await window.lectern.revealPath(path))) showToast('That file is no longer there.');
+        break;
+      case 'export-book':
+        if (exportable) void exportBook(exportable.view, [exportable.node], exportable.node.title);
         break;
       case 'close':
         if (tab) void tabs.close(tab.id);
@@ -331,6 +353,82 @@
     } finally {
       printing = false;
     }
+  }
+
+  /**
+   * Save a folder (or a page and its sub-pages, or the whole wiki) as one PDF: every page in tree order, with a
+   * title block and contents, assembled into a hidden `.doc` that the print stylesheet prints on its own.
+   */
+  async function exportBook(view: WikiView, nodes: readonly WikiNode[], title: string): Promise<void> {
+    if (printing || !theme) return;
+    const entries = bookEntries(nodes);
+    const pages = entries.flatMap((e) => (e.page === null ? [] : [e.page]));
+    if (pages.length === 0) {
+      showToast('There are no pages to export there.');
+      return;
+    }
+    if (pages.length > MAX_BOOK_PAGES) {
+      showToast(
+        `“${title}” has ${pages.length} pages, more than the ${MAX_BOOK_PAGES} one PDF can take. Export one of its folders instead.`,
+      );
+      return;
+    }
+    const host = document.querySelector('.mdv');
+    if (!host) return;
+    printing = true;
+    let book: HTMLElement | null = null;
+    try {
+      showToast(pages.length > 20 ? `Preparing ${pages.length} pages…` : 'Preparing the PDF…');
+      const html = await loadBookPages(pages, async (rel) => {
+        const abs = view.index.abs(rel);
+        const read = await window.lectern.readDocument(abs);
+        return read.ok ? (await renderWikiPage(read.file.text, abs, view, ui.settings.loadRemoteImages)).html : null;
+      });
+      book = assembleBook(document, {
+        title,
+        subtitle: title === view.title ? '' : view.title,
+        note: new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }),
+        entries,
+        html,
+        abs: (rel) => view.index.abs(rel),
+      });
+      book.classList.add('book-print');
+      host.append(book);
+      document.documentElement.classList.add('printing-book');
+      // Laid out off screen, so diagrams can be measured; images load eagerly.
+      const images = [...book.querySelectorAll('img')].map((img) => {
+        img.loading = 'eager';
+        return img.complete
+          ? Promise.resolve()
+          : new Promise<void>((resolve) => {
+              img.addEventListener('load', () => resolve(), { once: true });
+              img.addEventListener('error', () => resolve(), { once: true });
+              window.setTimeout(resolve, 5000);
+            });
+      });
+      await Promise.all([drawAllDiagrams(book, printTheme(theme)), document.fonts.ready, ...images]);
+      const result = await window.lectern.exportPdf(title);
+      if (result.ok) {
+        const saved = result.path;
+        showToast(`Saved “${saved.split('/').pop() ?? saved}”.`, revealLabel, () => window.lectern.showExported(saved));
+      } else if (!result.canceled) {
+        showToast(result.error ?? 'Could not save the PDF.');
+      }
+    } finally {
+      book?.remove();
+      document.documentElement.classList.remove('printing-book');
+      printing = false;
+    }
+  }
+
+  /** The tree nodes a right-click export covers: a folder, or a page with sub-pages. */
+  function exportableNode(target: PathMenuTarget): { view: WikiView; node: WikiNode } | null {
+    if (!target.path || target.tab) return null;
+    const view = wikis.get(target.wikiRoot);
+    const rel = view?.index.rel(target.path);
+    if (!view || rel === null || rel === undefined) return null;
+    const node = findNode(view.tree, (n) => (target.kind === 'folder' ? n.dir === rel : n.page === rel));
+    return node && node.children.length > 0 ? { view, node } : null;
   }
 
   /** The mouse's own Back and Forward buttons. */
@@ -483,6 +581,10 @@
         break;
       case 'export-pdf':
         void printDocument('pdf');
+        break;
+      case 'export-wiki-pdf':
+        if (activeWiki) void exportBook(activeWiki, activeWiki.tree, activeWiki.title);
+        else showToast('Open a folder or wiki to export it as one PDF.');
         break;
     }
   }

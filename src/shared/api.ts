@@ -171,7 +171,8 @@ export type MenuCommand =
   | 'focus-mode'
   | 'find'
   | 'print'
-  | 'export-pdf';
+  | 'export-pdf'
+  | 'export-wiki-pdf';
 
 /** One row of a native context menu. The renderer describes the menu; main shows it. */
 export type ContextMenuItem =
