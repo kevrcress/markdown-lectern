@@ -99,7 +99,8 @@ export function unwatchFile(contents: WebContents, filePath: string): void {
   release(k, entry);
 }
 
-function dropContents(id: number): void {
+/** Forget everything a window's page was watching: the window closed, or its page is starting over. */
+export function dropContents(id: number): void {
   for (const [k, entry] of entries) {
     entry.subscribers.delete(id);
     release(k, entry);

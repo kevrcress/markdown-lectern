@@ -184,6 +184,20 @@ export type ExportPdfResult =
   | { readonly ok: true; readonly path: string }
   | { readonly ok: false; readonly canceled?: boolean; readonly error?: string };
 
+/** An open tab, remembered so a window can be brought back. */
+export interface SessionTab {
+  readonly path: string;
+  /** The tab's wiki, or null for a single file. */
+  readonly wikiRoot: string | null;
+  readonly title: string;
+}
+
+export interface WindowSession {
+  readonly tabs: readonly SessionTab[];
+  /** Index of the active tab, or -1 when the start screen was showing. */
+  readonly active: number;
+}
+
 export type Unsubscribe = () => void;
 
 export interface LecternApi {
@@ -194,6 +208,10 @@ export interface LecternApi {
   /** Files and folders waiting to open in this window (command line, Finder, a second launch, the menu). */
   takePendingPaths(): Promise<OpenTarget[]>;
   onOpenPaths(cb: (targets: OpenTarget[]) => void): Unsubscribe;
+  /** Tabs to bring back in this window because its page was reloaded, or null. */
+  takeSession(): Promise<WindowSession | null>;
+  /** Tell the main process which tabs this window has open. */
+  reportSession(session: WindowSession): void;
   /** Show the Open dialog. Returns the chosen Markdown files, already granted. */
   openFileDialog(): Promise<string[]>;
   /** Show the Open Folder dialog. Returns the chosen folder, already granted, or nothing. */
@@ -297,6 +315,8 @@ export const IPC = {
   appInfo: 'lectern:app-info',
   takePendingPaths: 'lectern:take-pending-paths',
   openPaths: 'lectern:open-paths',
+  takeSession: 'lectern:take-session',
+  reportSession: 'lectern:report-session',
   openFileDialog: 'lectern:open-file-dialog',
   openFolderDialog: 'lectern:open-folder-dialog',
   wikiOpen: 'lectern:wiki-open',
