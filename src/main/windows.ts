@@ -24,7 +24,24 @@ export function appOrigin(): string {
   return DEV_URL ? new URL(DEV_URL).origin : PROD_ORIGIN;
 }
 
-export function createWindow(paths: readonly OpenTarget[] = [], at?: { x: number; y: number }): BrowserWindow {
+let onSessions: (windows: readonly WindowSession[]) => void = () => undefined;
+let quitting = false;
+
+/** Call `listener` with every window's tabs whenever they change. */
+export function watchSessions(listener: (windows: readonly WindowSession[]) => void): void {
+  onSessions = listener;
+}
+
+/** The app is quitting: windows that close from now on were open at the end, so they stay remembered. */
+export function noteQuitting(): void {
+  quitting = true;
+}
+
+export function createWindow(
+  paths: readonly OpenTarget[] = [],
+  at?: { x: number; y: number },
+  session?: WindowSession,
+): BrowserWindow {
   const mac = process.platform === 'darwin';
   const win = new BrowserWindow({
     width: 1280,
@@ -50,6 +67,10 @@ export function createWindow(paths: readonly OpenTarget[] = [], at?: { x: number
   });
   const id = win.webContents.id;
   pending.set(id, [...paths]);
+  if (session) {
+    sessions.set(id, session);
+    restoring.set(id, session);
+  }
   win.once('ready-to-show', () => win.show());
   win.on('focus', () => (lastFocused = win));
   win.on('maximize', () => win.webContents.send(IPC.winMaximized, true));
@@ -60,6 +81,8 @@ export function createWindow(paths: readonly OpenTarget[] = [], at?: { x: number
     pending.delete(id);
     sessions.delete(id);
     restoring.delete(id);
+    // Closing the last window is how many people quit, so its tabs are remembered too.
+    if (!quitting && sessions.size > 0) onSessions([...sessions.values()]);
     ready.delete(id);
     if (lastFocused === win) lastFocused = null;
   });
@@ -126,6 +149,7 @@ function recoverFromCrashes(win: BrowserWindow): void {
         if (response === 1) {
           sessions.delete(id);
           restoring.delete(id);
+          onSessions([...sessions.values()]);
         }
         webContents.reload();
       });
@@ -158,6 +182,7 @@ function recoverFromCrashes(win: BrowserWindow): void {
 
 export function setSession(contentsId: number, session: WindowSession): void {
   sessions.set(contentsId, session);
+  if (!quitting) onSessions([...sessions.values()]);
 }
 
 /** Called by a renderer as it starts: returns and clears the tabs it should bring back. */

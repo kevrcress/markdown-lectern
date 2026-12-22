@@ -6,8 +6,9 @@ import { DEFAULT_READER, type ReaderPrefs } from '@lectern/renderer-core/themes'
 import type { BookmarkItem, PersistedState, PinnedItem, RecentItem, Settings } from '../shared/api';
 
 /**
- * Two small JSON files in the user-data folder. `settings.json` is meant to be edited by hand (File > Open
- * Settings File) and is watched; `state.json` holds what the app remembers. Neither lives anywhere near the
+ * Small JSON files in the user-data folder. `settings.json` is meant to be edited by hand (File > Open
+ * Settings File) and is watched; `state.json` holds what the app remembers, and
+ * `session.json` the open tabs (see session.ts). None of them lives anywhere near the
  * user's documents.
  */
 
@@ -16,6 +17,7 @@ const DEFAULT_SETTINGS: Settings = {
   loadRemoteImages: false,
   showHiddenFolders: false,
   folderReadmeAsPage: true,
+  reopenTabs: true,
 };
 const DEFAULT_STATE: PersistedState = {
   theme: 'paper',
@@ -46,7 +48,7 @@ function file(name: string): string {
   return path.join(app.getPath('userData'), name);
 }
 
-function readJson(name: string): unknown {
+export function readJson(name: string): unknown {
   try {
     return JSON.parse(readFileSync(file(name), 'utf8')) as unknown;
   } catch (err) {
@@ -60,7 +62,7 @@ function readJson(name: string): unknown {
  * Write via a temp file and rename, so a crash never leaves half a file. A failed write (disk full,
  * read-only volume) is logged and the in-memory state kept; it never throws into an IPC handler.
  */
-function writeJson(name: string, value: unknown): void {
+export function writeJson(name: string, value: unknown): void {
   const target = file(name);
   const tmp = `${target}.${process.pid}.tmp`;
   try {
@@ -98,6 +100,7 @@ function parseSettings(raw: unknown): Settings {
     loadRemoteImages: raw['loadRemoteImages'] === true,
     showHiddenFolders: raw['showHiddenFolders'] === true,
     folderReadmeAsPage: raw['folderReadmeAsPage'] !== false,
+    reopenTabs: raw['reopenTabs'] !== false,
   };
 }
 

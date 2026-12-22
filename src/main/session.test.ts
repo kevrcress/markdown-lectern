@@ -5,7 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { grantRoot } from './grants';
 import { grantedSession, parseSession } from './session';
 
-const tab = (p: string): { path: string; wikiRoot: null; title: string } => ({ path: p, wikiRoot: null, title: p });
+const tab = (p: string): { path: string; wikiRoot: null; title: string; place: null } => ({
+  path: p,
+  wikiRoot: null,
+  title: p,
+  place: null,
+});
 
 describe('window sessions', () => {
   it('drops malformed tabs and keeps the same tab active', () => {
@@ -15,6 +20,16 @@ describe('window sessions', () => {
     expect(parseSession({ tabs: [{ path: 3 }], active: 0 })).toEqual({ tabs: [], active: -1 });
     expect(parseSession(null)).toBeNull();
     expect(parseSession({ tabs: 'x' })).toBeNull();
+  });
+
+  it('keeps a reading position only when it is well formed', () => {
+    const place = (raw: unknown): unknown =>
+      parseSession({ tabs: [{ ...tab('/a.md'), place: raw }], active: 0 })?.tabs[0]?.place;
+    expect(place({ id: 'setup', offset: 12.5 })).toEqual({ id: 'setup', offset: 12.5 });
+    expect(place({ id: null, offset: 300 })).toEqual({ id: null, offset: 300 });
+    expect(place({ id: 4, offset: 1 })).toBeNull();
+    expect(place({ id: 'x', offset: 'far' })).toBeNull();
+    expect(place(undefined)).toBeNull();
   });
 
   it('keeps only pages inside opened folders', () => {

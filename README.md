@@ -376,7 +376,8 @@ In a wiki, **Use this theme only for “…”** gives that wiki its own theme. 
   "editorCommand": null,
   "loadRemoteImages": false,
   "showHiddenFolders": false,
-  "folderReadmeAsPage": true
+  "folderReadmeAsPage": true,
+  "reopenTabs": true
 }
 ```
 
@@ -386,6 +387,7 @@ In a wiki, **Use this theme only for “…”** gives that wiki its own theme. 
 | `loadRemoteImages`   | `false` | Load `http(s)` images in documents. Also toggled by **View › Load Remote Images**. When off, each remote image shows a placeholder with a **Load images** button for that window.                                                                                                                                                                                                                                                                                                      |
 | `showHiddenFolders`  | `false` | Scan and show hidden folders such as `.github` or `.claude` in opened folders. Also toggled by **View › Show Hidden Folders**; open folders update at once. `.git`, `.svn`, `.hg` and `.attachments` stay out of the tree either way.                                                                                                                                                                                                                                                  |
 | `folderReadmeAsPage` | `true`  | A folder's `README.md` (or `index.md`, if it has no README) is the folder's own page: clicking the folder opens it, links to the folder (`guides/`) reach it, and quick open and breadcrumbs call it by the folder's name. A `README.md` at the root is listed first unless a root `.order` sets the order. Where an Azure DevOps `Folder.md` sits beside the folder, that stays the folder's page. Also toggled by **View › Use README as Folder Page**; open folders update at once. |
+| `reopenTabs`         | `true`  | Bring back the windows and tabs from last time, each at the place you were reading. Files that have moved are skipped. Also toggled by **View › Reopen Tabs at Startup**; turning it off forgets the saved tabs.                                                                                                                                                                                                                                                                       |
 
 ## Azure DevOps wikis
 
@@ -493,6 +495,7 @@ npm run test:e2e
 - `e2e/folder-readme.spec.ts`: a folder's README opens as the folder's page, and **View › Use README as Folder Page** lists READMEs as pages again
 - `e2e/live-reload.spec.ts` and `e2e/github-wiki.spec.ts`: on copies of the fixtures, an on-screen edit is highlighted in place; a GitHub wiki opens on Home with its sidebar and footer, `[[Page]]` links open pages wherever they live, and editing `_Footer.md` updates the open page
 - `e2e/crash-recovery.spec.ts`: a window whose page crashes or freezes offers to reload and gets its tabs back, or goes to the start screen
+- `e2e/reopen-tabs.spec.ts`: windows, tabs and reading positions come back after a restart, skipping deleted pages, unless the setting is off
 - `e2e/section-pdf.spec.ts`: **File › Export Wiki as PDF** and a folder's **Export as PDF** save one PDF of the sample wiki, or of one folder, with a page per sheet and bookmarks
 
 The **Tests** workflow (`.github/workflows/tests.yml`) runs lint, type checks and both test suites on every pull request and every push to `main`. The unit and end-to-end tests run on macOS and Windows.

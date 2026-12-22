@@ -13,6 +13,7 @@ const DEFAULT_SETTINGS: Settings = {
   loadRemoteImages: false,
   showHiddenFolders: false,
   folderReadmeAsPage: true,
+  reopenTabs: true,
 };
 const DEFAULT_PERSISTED: PersistedState = {
   theme: 'paper',
