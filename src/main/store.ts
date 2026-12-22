@@ -18,7 +18,7 @@ const DEFAULT_SETTINGS: Settings = {
   showHiddenFolders: false,
   folderReadmeAsPage: true,
   reopenTabs: true,
-  checkForUpdates: true,
+  checkForUpdates: false,
 };
 const DEFAULT_STATE: PersistedState = {
   theme: 'paper',
@@ -103,7 +103,7 @@ function parseSettings(raw: unknown): Settings {
     showHiddenFolders: raw['showHiddenFolders'] === true,
     folderReadmeAsPage: raw['folderReadmeAsPage'] !== false,
     reopenTabs: raw['reopenTabs'] !== false,
-    checkForUpdates: raw['checkForUpdates'] !== false,
+    checkForUpdates: raw['checkForUpdates'] === true,
   };
 }
 

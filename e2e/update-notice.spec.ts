@@ -35,13 +35,31 @@ async function launch(work: string, updateUrl: string) {
   });
 }
 
-test('a newer release is announced, sending nothing about the user, and the setting turns it off', async () => {
+/** Clicks Help › Check for New Versions, turning the check on or off. */
+async function toggleCheck(app: Awaited<ReturnType<typeof launch>>): Promise<void> {
+  await app.evaluate(({ Menu }) => {
+    const item = Menu.getApplicationMenu()
+      ?.items.flatMap((m) => m.submenu?.items ?? [])
+      .find((i) => i.label === 'Check for New Versions');
+    item?.click();
+  });
+}
+
+test('the check is off until turned on, then announces a newer release, sending nothing about the user', async () => {
   const work = mkdtempSync(path.join(tmpdir(), 'lectern-e2e-update-'));
   const gh = await fakeGitHub();
   try {
     const app = await launch(work, gh.url);
     try {
       const page = await app.firstWindow();
+      // Off by default: nothing is asked.
+      await expect(page.getByRole('heading', { name: 'Open a file or folder' })).toBeVisible();
+      await page.waitForTimeout(1500);
+      expect(gh.requests).toHaveLength(0);
+      await expect(page.locator('.update-notice')).toHaveCount(0);
+
+      // Turned on, it checks at once.
+      await toggleCheck(app);
       await expect(page.locator('.toast')).toContainText('Markdown Lectern 99.0.0 is available.');
       const notice = page.locator('.update-notice');
       await expect(notice).toContainText('Version 99.0.0 is available.');
@@ -66,13 +84,8 @@ test('a newer release is announced, sending nothing about the user, and the sett
       const version = await app.evaluate(({ app: electronApp }) => electronApp.getVersion());
       expect(JSON.stringify(headers)).not.toContain(version);
 
-      // Help › Check for New Versions off: the notice goes away.
-      await app.evaluate(({ Menu }) => {
-        const item = Menu.getApplicationMenu()
-          ?.items.flatMap((m) => m.submenu?.items ?? [])
-          .find((i) => i.label === 'Check for New Versions');
-        item?.click();
-      });
+      // Turned off again: the notice goes away.
+      await toggleCheck(app);
       await expect(notice).toHaveCount(0);
     } finally {
       await app.close();

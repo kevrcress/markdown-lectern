@@ -20,7 +20,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
     version: '0.11.0',
     date: '2026-12-22',
     changes: [
-      'Lectern tells you when a new version is out, with a link to download it. It asks GitHub once at startup and sends nothing about you; turn it off with Help › Check for New Versions.',
+      'Lectern can tell you when a new version is out, with a link to download it: turn on Help › Check for New Versions. It asks GitHub once at startup and sends nothing about you.',
     ],
   },
   {

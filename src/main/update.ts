@@ -2,7 +2,7 @@ import type { UpdateInfo } from '../shared/api';
 
 /**
  * The new-version check: one request to GitHub's "latest release" API for this app's public repository,
- * once per launch, unless turned off (Help › Check for New Versions). The request carries no cookies, no
+ * once per launch, only when turned on (Help › Check for New Versions; off by default). The request carries no cookies, no
  * app version and nothing about the user, only a fixed User-Agent that GitHub's API requires. Any failure
  * (offline, rate limited, no release published yet) is silent.
  */

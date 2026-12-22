@@ -14,7 +14,7 @@ const DEFAULT_SETTINGS: Settings = {
   showHiddenFolders: false,
   folderReadmeAsPage: true,
   reopenTabs: true,
-  checkForUpdates: true,
+  checkForUpdates: false,
 };
 const DEFAULT_PERSISTED: PersistedState = {
   theme: 'paper',

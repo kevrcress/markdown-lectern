@@ -123,8 +123,8 @@ function start(): void {
     rebuild();
     void refreshMenu();
 
-    // The new-version check: packaged builds ask GitHub once per launch, a few seconds after starting, unless
-    // it is turned off. LECTERN_UPDATE_URL points it elsewhere (the tests use a local server).
+    // The new-version check, off until the user turns it on: packaged builds then ask GitHub once per launch, a
+    // few seconds after starting. LECTERN_UPDATE_URL points it elsewhere (the tests use a local server).
     const updateUrl = process.env['LECTERN_UPDATE_URL'] ?? (app.isPackaged ? RELEASES_API : null);
     let updateChecked = false;
     const checkUpdates = (): void => {
