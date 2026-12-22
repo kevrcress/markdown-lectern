@@ -1,0 +1,2 @@
+# LF everywhere, including Windows checkouts, so formatting checks and test fixtures match on every system.
+* text=auto eol=lf
