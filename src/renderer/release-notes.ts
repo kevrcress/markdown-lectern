@@ -17,6 +17,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '0.2.1',
+    date: '2026-12-22',
+    changes: ['On Windows, searching a folder now finds its pages. Before, it always came up empty.'],
+  },
+  {
     version: '0.2.0',
     date: '2026-12-18',
     changes: [
