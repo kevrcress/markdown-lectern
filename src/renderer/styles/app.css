@@ -600,3 +600,22 @@ body {
   color: var(--accent);
   text-decoration: underline;
 }
+
+/* New-version notice on the start screen. */
+.update-notice {
+  margin: 0 0 24px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}
+.update-notice .link-btn {
+  color: var(--accent);
+  font-weight: 600;
+}
+.update-notice .link-btn:hover,
+.update-notice .link-btn:focus-visible {
+  text-decoration: underline;
+}

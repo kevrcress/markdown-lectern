@@ -2,7 +2,7 @@
   import { readerClasses, type ReaderPrefs, type TokenName } from '@lectern/renderer-core/themes';
   import { onMount } from 'svelte';
   import { MARKDOWN_FILE } from '../shared/api';
-  import type { ContextMenuItem, MenuCommand, OpenTarget, SearchResult, ThemeEntry } from '../shared/api';
+  import type { ContextMenuItem, MenuCommand, OpenTarget, SearchResult, ThemeEntry, UpdateInfo } from '../shared/api';
   import DocView from './components/DocView.svelte';
   import FindBar from './components/FindBar.svelte';
   import QuickOpen from './components/QuickOpen.svelte';
@@ -102,6 +102,19 @@
   function setReader(patch: Partial<ReaderPrefs>): void {
     if (!theme || !reader) return;
     void window.lectern.setReader(theme.id, { ...reader, ...patch });
+  }
+
+  /** A newer version: listed on the start screen, and announced once in a toast. */
+  function noteUpdate(update: UpdateInfo | null): void {
+    ui.update = update;
+    if (update) {
+      showToast(
+        `Markdown Lectern ${update.version} is available.`,
+        'Download',
+        () => window.lectern.openUpdate(),
+        12_000,
+      );
+    }
   }
 
   function toggleRail(): void {
@@ -705,6 +718,7 @@
         preview = {};
       }),
       window.lectern.onSystemDark((dark) => (systemDark = dark)),
+      window.lectern.onUpdate(noteUpdate),
       window.lectern.onState((state) => {
         ui.persisted = state;
       }),
@@ -729,6 +743,7 @@
         window.lectern.systemDark(),
       ]);
       systemDark = dark;
+      ui.update = await window.lectern.getUpdate();
       ui.info = info;
       ui.settings = settings;
       ui.persisted = persisted;
@@ -856,6 +871,7 @@
           homeDir={ui.info?.homeDir}
           version={ui.info?.version}
           releaseNotesSeen={ui.persisted.releaseNotesSeen}
+          update={ui.update}
           {shortcut}
           onOpenFile={() => void openFile()}
           onOpenFolder={() => void openFolder()}

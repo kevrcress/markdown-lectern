@@ -45,6 +45,7 @@ import {
   updateState,
 } from './store';
 import { duplicateTheme, listThemes, setThemeToken, themeFile, themesDir } from './themes';
+import { currentUpdate } from './update';
 import { unwatchFile, watchFile } from './watch';
 import { closeWiki, openWiki, searchWiki } from './wiki';
 import { grantedSession, parseSession } from './session';
@@ -296,6 +297,12 @@ export function registerIpc(): void {
   });
   ipcMain.handle(IPC.listThemes, () => listThemes());
   ipcMain.handle(IPC.getSystemDark, () => nativeTheme.shouldUseDarkColors);
+  ipcMain.handle(IPC.getUpdate, () => currentUpdate());
+  // The page asks to open "the update"; the URL is the one main checked, never one from the renderer.
+  ipcMain.on(IPC.openUpdate, () => {
+    const update = currentUpdate();
+    if (update) void openExternalSafely(update.url);
+  });
   ipcMain.handle(IPC.openThemesFolder, async () => {
     await shell.openPath(themesDir());
   });
