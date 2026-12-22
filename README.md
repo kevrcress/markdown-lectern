@@ -90,6 +90,19 @@ Any of these opens a Markdown file (`.md`, `.markdown`, `.mdown`, `.mkd`) in a t
 
 The left sidebar lists the file's headings under **On this page**. The heading you are reading is highlighted as you scroll, and clicking one jumps to it.
 
+### Open from the terminal
+
+The `lectern` command opens files and folders from a terminal and returns at once:
+
+```bash
+lectern notes.md docs/
+```
+
+`lectern .` opens the folder you are in, and `lectern` alone opens the app. A path that does not exist, or a file that is not Markdown, is refused with a message saying which. While Lectern runs, the paths open as new tabs in the window you used last.
+
+- **macOS:** choose **Markdown Lectern › Install ‘lectern’ Command…**. It asks first, then creates a link at `/usr/local/bin/lectern` to a script inside the app; macOS asks for your password if that folder needs it. **Remove ‘lectern’ Command…** deletes the link. Lectern never replaces or deletes a `lectern` it did not create. If you move the app, install the command again.
+- **Windows:** the installer writes `lectern.cmd` to `%LOCALAPPDATA%\markdown-lectern\bin`. To use it, add that folder to your user `PATH` once: open **Start**, search for **Edit environment variables for your account**, select **Path**, click **Edit › New**, paste `%LOCALAPPDATA%\markdown-lectern\bin`, then click **OK** and open a new terminal. Uninstalling removes the command.
+
 ### Open a documentation folder (wiki)
 
 Choose **File › Open Folder…** (⇧⌘O / Ctrl+Shift+O), or drag a folder onto the window. The sidebar becomes a page tree and the first page opens.
@@ -459,7 +472,7 @@ Documents are untrusted input.
 - **Remote images:** blocked by default, both in the renderer and by a network filter in the main process.
 - **Permissions:** every permission request is denied except writing to the clipboard (code-block copy buttons).
 - **Electron fuses:** `RunAsNode`, `NODE_OPTIONS` and the inspector flags are off in packaged builds, and the app loads only from its integrity-checked `asar`.
-- **Your files stay untouched:** the app reads documents and writes only its own `settings.json`, `state.json`, `session.json` and themes folder.
+- **Your files stay untouched:** the app reads documents and writes only its own `settings.json`, `state.json`, `session.json` and themes folder, plus the `lectern` terminal command when you install it (macOS) or the installer writes it (Windows).
 
 ## Project layout
 
@@ -479,7 +492,7 @@ fixtures/                 Rendering sample, hostile HTML sample, sample Azure De
 e2e/                      Playwright smoke test
 docs/design/              The approved design handoff, tokens and Markdown styles
 docs/themes/              Example user themes
-build/                    App icon source (icon.svg) and generated icons, macOS entitlements
+build/                    App icon source (icon.svg) and generated icons, macOS entitlements, the lectern script (cli/)
 scripts/make-icons.mjs    Builds icon.icns and icon.ico from build/icon.svg
 ```
 
@@ -506,6 +519,7 @@ npm run test:e2e
 - `e2e/math.spec.ts`: formulas are laid out in the theme's colour, and dollar amounts stay text
 - `e2e/system-theme.spec.ts`: the theme follows the system light or dark mode, and picking a theme sets the current mode's
 - `e2e/recent-changes.spec.ts`: recently changed pages are listed newest first and follow edits and deletions
+- `e2e/cli.spec.ts`: the packaged macOS app carries the `lectern` script, which finds the app through a link and refuses paths that are not Markdown or folders (`src/main/cli.test.ts` covers the script, installing and removing the link, and the Windows `lectern.cmd`)
 - `e2e/section-pdf.spec.ts`: **File › Export Wiki as PDF** and a folder's **Export as PDF** save one PDF of the sample wiki, or of one folder, with a page per sheet and bookmarks
 
 The **Tests** workflow (`.github/workflows/tests.yml`) runs lint, type checks and both test suites on every pull request and every push to `main`. The unit and end-to-end tests run on macOS and Windows.

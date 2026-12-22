@@ -17,6 +17,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '0.9.0',
+    date: '2026-12-22',
+    changes: [
+      'Open files and folders from Terminal with the lectern command: on a Mac, choose Markdown Lectern › Install ‘lectern’ Command…; on Windows, the installer adds it.',
+    ],
+  },
+  {
     version: '0.8.0',
     date: '2026-12-22',
     changes: ['In an open folder, the sidebar lists the pages changed most recently, newest first.'],
