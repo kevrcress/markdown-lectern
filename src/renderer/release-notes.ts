@@ -17,6 +17,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '0.8.0',
+    date: '2026-12-22',
+    changes: ['In an open folder, the sidebar lists the pages changed most recently, newest first.'],
+  },
+  {
     version: '0.7.0',
     date: '2026-12-22',
     changes: ['Themes can follow your system’s light and dark mode: pick one for each in the theme panel.'],

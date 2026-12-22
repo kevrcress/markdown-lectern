@@ -112,6 +112,10 @@ Choose **File › Open Folder…** (⇧⌘O / Ctrl+Shift+O), or drag a folder on
 - **Next / previous heading** (⌥↓ ⌥↑ / Alt+↓ Alt+↑) steps through the document. **Back to top** appears on long documents.
 - **Bookmarks** (⌘D / Ctrl+D, or the bookmark button in the top bar) keep pages you come back to. They are listed on the start screen, grouped under the wiki or folder they belong to, and an open wiki shows its own bookmarks at the top of the sidebar, above the page tree. Opening a bookmark from the start screen opens its wiki at that page.
 
+### Recently changed pages
+
+In an open folder, **Recently changed** in the sidebar lists the five pages edited most recently, newest first, with how long ago each changed. It updates as files are saved, added or deleted. Click the heading to fold it away.
+
 ### Tabs and windows
 
 - **New tab** (⌘T / Ctrl+T) shows the start screen. **Close tab** is ⌘W / Ctrl+W, and closing the last tab leaves the start screen.
@@ -501,6 +505,7 @@ npm run test:e2e
 - `e2e/attachments.spec.ts`: a linked PDF opens in its app; a script, a symlink out of the folder and a missing file do not
 - `e2e/math.spec.ts`: formulas are laid out in the theme's colour, and dollar amounts stay text
 - `e2e/system-theme.spec.ts`: the theme follows the system light or dark mode, and picking a theme sets the current mode's
+- `e2e/recent-changes.spec.ts`: recently changed pages are listed newest first and follow edits and deletions
 - `e2e/section-pdf.spec.ts`: **File › Export Wiki as PDF** and a folder's **Export as PDF** save one PDF of the sample wiki, or of one folder, with a page per sheet and bookmarks
 
 The **Tests** workflow (`.github/workflows/tests.yml`) runs lint, type checks and both test suites on every pull request and every push to `main`. The unit and end-to-end tests run on macOS and Windows.
