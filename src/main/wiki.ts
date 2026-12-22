@@ -191,10 +191,13 @@ export async function scanFolder(root: string, opts: ScanOptions = {}): Promise<
   return { listing, orders, truncated, filesTruncated, showHidden };
 }
 
-/** The canonical path of `file` if it stays inside `root` (symlinks resolved), else null. */
+/**
+ * The canonical path of `file` if it stays inside `root` (symlinks resolved), else null. Wiki roots are kept
+ * with forward slashes and canonical paths are native, so the root is put in native form to compare.
+ */
 function within(root: string, file: string): string | null {
   const real = canonical(file);
-  return real !== null && inside(root, real) ? real : null;
+  return real !== null && inside(path.normalize(root), real) ? real : null;
 }
 
 /** A `.order` file's text, or null when it is too big, unreadable, or a symlink that leaves the wiki. */
