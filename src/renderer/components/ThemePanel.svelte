@@ -10,6 +10,13 @@
     wikiTitle: string | null;
     wikiOverride: boolean;
     onPick: (id: string) => void;
+    /** The theme follows the system's light or dark mode. */
+    matchSystem: boolean;
+    systemDark: boolean;
+    lightId: string;
+    darkId: string | null;
+    onMatchSystem: (on: boolean) => void;
+    onPickFor: (slot: 'light' | 'dark', id: string) => void;
     onReader: (patch: Partial<ReaderPrefs>) => void;
     onPreviewToken: (token: TokenName, value: string) => void;
     onEditToken: (token: TokenName, value: string) => void;
@@ -25,6 +32,12 @@
     wikiTitle,
     wikiOverride,
     onPick,
+    matchSystem,
+    systemDark,
+    lightId,
+    darkId,
+    onMatchSystem,
+    onPickFor,
     onReader,
     onPreviewToken,
     onEditToken,
@@ -155,6 +168,22 @@
       <ul class="panel-warn">
         {#each current.warnings as w (w)}<li>{w}</li>{/each}
       </ul>
+    {/if}
+    <label class="panel-check">
+      <input type="checkbox" checked={matchSystem} onchange={(e) => onMatchSystem(e.currentTarget.checked)} />
+      <span>Match system light and dark mode</span>
+    </label>
+    {#if matchSystem}
+      <div class="modes">
+        {#each [['light', 'Light mode', lightId], ['dark', 'Dark mode', darkId ?? '']] as const as [slot, label, id] (slot)}
+          <label class="mode">
+            <span>{label}{(slot === 'dark') === systemDark ? ' (now)' : ''}</span>
+            <select value={id} onchange={(e) => onPickFor(slot, e.currentTarget.value)}>
+              {#each themes as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
+            </select>
+          </label>
+        {/each}
+      </div>
     {/if}
     {#if wikiTitle}
       <label class="panel-check">

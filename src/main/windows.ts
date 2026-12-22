@@ -1,6 +1,8 @@
-import { BrowserWindow, dialog, Menu } from 'electron';
+import { BrowserWindow, dialog, Menu, nativeTheme } from 'electron';
 import path from 'node:path';
 import { APP_SCHEME, IPC, type OpenTarget, type WindowSession } from '../shared/api';
+import { getState } from './store';
+import { listThemes } from './themes';
 import { dropContents } from './watch';
 import { dropWikis } from './wiki';
 
@@ -37,6 +39,22 @@ export function noteQuitting(): void {
   quitting = true;
 }
 
+/** The background of the theme a window opens with, so it never flashes white before the page draws. */
+export function themeBackground(): string {
+  const state = getState();
+  const id = state.darkTheme !== null && nativeTheme.shouldUseDarkColors ? state.darkTheme : state.theme;
+  const themes = listThemes();
+  const bg = (themes.find((t) => t.id === id) ?? themes.find((t) => t.id === 'paper'))?.tokens.bg ?? '';
+  // BrowserWindow takes hex and rgb() colours; anything else a theme may use falls back to white.
+  return /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i.test(bg.trim()) ? bg.trim() : '#FFFFFF';
+}
+
+/** The system appearance or the chosen theme changed: keep each window's background in step. */
+export function updateBackgrounds(): void {
+  const bg = themeBackground();
+  for (const win of BrowserWindow.getAllWindows()) win.setBackgroundColor(bg);
+}
+
 export function createWindow(
   paths: readonly OpenTarget[] = [],
   at?: { x: number; y: number },
@@ -50,7 +68,7 @@ export function createWindow(
     minWidth: 480,
     minHeight: 400,
     show: false,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: themeBackground(),
     title: 'Markdown Lectern',
     ...(mac ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 16, y: 14 } } : { frame: false }),
     webPreferences: {

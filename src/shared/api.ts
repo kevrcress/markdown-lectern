@@ -123,7 +123,10 @@ export interface Settings {
 
 /** App state the user does not edit by hand: the chosen theme and reader overrides per theme. */
 export interface PersistedState {
+  /** The chosen theme; with `darkTheme` set, the theme for light mode. */
   readonly theme: string;
+  /** Follow the system's light or dark mode: the theme for dark mode. Null uses `theme` always. */
+  readonly darkTheme: string | null;
   readonly reader: Readonly<Record<string, ReaderPrefs>>;
   /** Most recent first. Files are pages or single files; folders are wikis. */
   readonly recent: readonly RecentItem[];
@@ -293,9 +296,14 @@ export interface LecternApi {
   getState(): Promise<PersistedState>;
   onState(cb: (state: PersistedState) => void): Unsubscribe;
   setTheme(id: string): Promise<void>;
+  /** Follow the system's light or dark mode with this theme for dark mode, or stop following it with null. */
+  setDarkTheme(id: string | null): Promise<void>;
   setReader(themeId: string, prefs: ReaderPrefs): Promise<void>;
   listThemes(): Promise<ThemeEntry[]>;
   onThemes(cb: (themes: ThemeEntry[]) => void): Unsubscribe;
+  /** Whether the system is in dark mode, and changes to it. */
+  systemDark(): Promise<boolean>;
+  onSystemDark(cb: (dark: boolean) => void): Unsubscribe;
   openThemesFolder(): Promise<void>;
 
   /**
@@ -369,8 +377,11 @@ export const IPC = {
   getState: 'lectern:get-state',
   state: 'lectern:state',
   setTheme: 'lectern:set-theme',
+  setDarkTheme: 'lectern:set-dark-theme',
   setReader: 'lectern:set-reader',
   listThemes: 'lectern:list-themes',
+  getSystemDark: 'lectern:get-system-dark',
+  systemDark: 'lectern:system-dark',
   themes: 'lectern:themes',
   openThemesFolder: 'lectern:open-themes-folder',
   menu: 'lectern:menu',

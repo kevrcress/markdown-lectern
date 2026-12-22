@@ -1,4 +1,14 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, shell, type IpcMainInvokeEvent } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeTheme,
+  shell,
+  type IpcMainInvokeEvent,
+} from 'electron';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -277,10 +287,15 @@ export function registerIpc(): void {
   ipcMain.handle(IPC.setTheme, (_event, id: unknown) => {
     if (typeof id === 'string' && listThemes().some((t) => t.id === id)) updateState({ theme: id });
   });
+  ipcMain.handle(IPC.setDarkTheme, (_event, id: unknown) => {
+    if (id === null || (typeof id === 'string' && listThemes().some((t) => t.id === id)))
+      updateState({ darkTheme: id });
+  });
   ipcMain.handle(IPC.setReader, (_event, themeId: unknown, prefs: unknown) => {
     if (typeof themeId === 'string') setReader(themeId, prefs);
   });
   ipcMain.handle(IPC.listThemes, () => listThemes());
+  ipcMain.handle(IPC.getSystemDark, () => nativeTheme.shouldUseDarkColors);
   ipcMain.handle(IPC.openThemesFolder, async () => {
     await shell.openPath(themesDir());
   });
