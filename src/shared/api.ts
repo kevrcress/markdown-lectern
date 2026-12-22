@@ -125,7 +125,7 @@ export interface Settings {
   readonly folderReadmeAsPage: boolean;
   /** Bring back the windows and tabs from last time when the app starts. On by default. */
   readonly reopenTabs: boolean;
-  /** Ask GitHub once per launch whether a newer version has been released. On by default. */
+  /** Ask GitHub once per launch whether a newer version has been released. Off until the user turns it on. */
   readonly checkForUpdates: boolean;
 }
 
