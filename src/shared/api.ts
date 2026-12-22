@@ -208,6 +208,9 @@ export interface WindowSession {
   readonly active: number;
 }
 
+/** What came of opening a file a document links to. `refused`: a type that is never launched from a document. */
+export type AttachmentResult = 'opened' | 'refused' | 'missing' | 'outside' | 'failed';
+
 export type Unsubscribe = () => void;
 
 export interface LecternApi {
@@ -281,6 +284,8 @@ export interface LecternApi {
   /** Open an http(s) URL in the default browser. Any other scheme is refused. */
   openExternal(url: string): Promise<boolean>;
   openInEditor(path: string): Promise<{ ok: boolean; error?: string }>;
+  /** Open a linked local file (a PDF, an image, a document) in the system's default app for it. */
+  openAttachment(path: string): Promise<AttachmentResult>;
 
   getSettings(): Promise<Settings>;
   onSettings(cb: (settings: Settings) => void): Unsubscribe;
@@ -357,6 +362,7 @@ export const IPC = {
   allowRemoteImages: 'lectern:allow-remote-images',
   openExternal: 'lectern:open-external',
   openInEditor: 'lectern:open-in-editor',
+  openAttachment: 'lectern:open-attachment',
   getSettings: 'lectern:get-settings',
   settings: 'lectern:settings',
   openSettingsFile: 'lectern:open-settings-file',

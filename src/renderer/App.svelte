@@ -1,6 +1,7 @@
 <script lang="ts">
   import { readerClasses, type ReaderPrefs, type TokenName } from '@lectern/renderer-core/themes';
   import { onMount } from 'svelte';
+  import { MARKDOWN_FILE } from '../shared/api';
   import type { ContextMenuItem, MenuCommand, OpenTarget, SearchResult, ThemeEntry } from '../shared/api';
   import DocView from './components/DocView.svelte';
   import FindBar from './components/FindBar.svelte';
@@ -466,9 +467,37 @@
     void tabs.close(tab.id);
   }
 
+  /** Open a linked PDF, image or document in its own app, or say why not. */
+  async function openAttachment(target: string): Promise<void> {
+    const name = target.split('/').pop() ?? target;
+    switch (await window.lectern.openAttachment(target)) {
+      case 'opened':
+        break;
+      case 'refused':
+        showToast(`For safety, “${name}” is not opened from a document.`, revealLabel, () => {
+          void window.lectern.revealPath(target);
+        });
+        break;
+      case 'missing':
+        showToast(`“${name}” was not found. It may have been renamed or moved.`);
+        break;
+      case 'outside':
+        showToast(`“${name}” is outside the folder you opened.`);
+        break;
+      case 'failed':
+        showToast(`No app could open “${name}”.`, revealLabel, () => void window.lectern.revealPath(target));
+        break;
+    }
+  }
+
   function onInternal(target: string, anchor: string | null, newTab: boolean): void {
     const tab = tabs.active;
     if (!tab) return;
+    // A link that could not be checked beforehand (outside the listed folder) may name any kind of file.
+    if (/\.[a-z0-9]{1,8}$/i.test(target) && !MARKDOWN_FILE.test(target)) {
+      void openAttachment(target);
+      return;
+    }
     // ⌘/Ctrl-click opens the page in a new tab behind the current one.
     if (newTab) void tabs.open([{ path: target, kind: 'file' }], { background: true });
     else void tabs.navigate(tab, target, anchor);
@@ -709,6 +738,7 @@
       onGo={(i) => docView?.goToHeading(i)}
       onJump={() => openQuick()}
       onOpenPage={openWikiPage}
+      onAttachment={(target) => void openAttachment(target)}
       onToggleNode={(id) => activeWiki && wikis.toggle(activeWiki, id)}
       pinned={Boolean(activeWiki && ui.persisted.pinned.some((p) => p.path === activeWiki.root))}
       onTogglePin={() => {
@@ -780,6 +810,7 @@
           homeDir={ui.info?.homeDir}
           wiki={activeWiki}
           {onInternal}
+          onAttachment={(target) => void openAttachment(target)}
           onLoadImages={loadImages}
           onSearch={(q) => openQuick(q)}
           bind:activeHeading

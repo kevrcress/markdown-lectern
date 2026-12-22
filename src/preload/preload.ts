@@ -70,6 +70,7 @@ const api: LecternApi = {
 
   openExternal: (url) => ipcRenderer.invoke(IPC.openExternal, url),
   openInEditor: (path) => ipcRenderer.invoke(IPC.openInEditor, path),
+  openAttachment: (path) => ipcRenderer.invoke(IPC.openAttachment, path),
 
   getSettings: () => ipcRenderer.invoke(IPC.getSettings),
   onSettings: (cb) => subscribe<Settings>(IPC.settings, cb),

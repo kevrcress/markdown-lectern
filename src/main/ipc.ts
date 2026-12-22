@@ -10,6 +10,7 @@ import {
   type OpenTarget,
   type ReadResult,
 } from '../shared/api';
+import { openAttachment } from './attachments';
 import { parseMenuItems } from './context-items';
 import { openInEditor } from './editor';
 import { PDF_FOOTER, pageSizeFor, pdfFileName } from './pdf';
@@ -291,6 +292,7 @@ export function registerIpc(): void {
     if (typeof text === 'string' && text.length <= 32768) clipboard.writeText(text);
   });
   // Only paths under granted folders, so a page cannot probe or reveal arbitrary locations.
+  ipcMain.handle(IPC.openAttachment, (_event, p: unknown) => openAttachment(p));
   ipcMain.handle(IPC.revealPath, (_event, p: unknown) => {
     const real = grantedRealPath(p);
     if (real === null) return false;

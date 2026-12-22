@@ -448,12 +448,13 @@ Documents are untrusted input.
 - **Content Security Policy:** scripts only from the app itself (no inline scripts, no `eval`). Inline styles are allowed because Mermaid writes `<style>` into its SVG. See `contentSecurityPolicy` in `src/shared/csp.ts`.
 - **Sanitizing:** all rendered HTML goes through DOMPurify. Scripts, event handlers, iframes, forms, `<style>` and `style` attributes are removed, as are `popover`, `popovertarget`, `command`, `commandfor` and `inert`, which could put document content above the app's own UI. Raw HTML may use only the class names the renderer itself emits, so a document cannot imitate the app's own UI.
 - **Links:** nothing in a document can navigate the window. `http` and `https` links open in your browser. Every other scheme (`javascript:`, `file:`, `mailto:`…) is blocked.
+- **Linked files:** a link to a local file opens in its default app only for types that are just viewed (PDFs, images, audio, video, text, and Office files without macros; see `src/main/attachments.ts`), and only inside folders you opened. Programs, scripts, archives and web pages are never launched; the app offers to show them in Finder or File Explorer instead.
 - **Files:** the renderer can read only inside folders you opened (a file's folder, or a wiki root). The check runs in the main process on the canonical path (symlinks, `..` and letter case resolved by the file system), compared exactly, so a symlink inside a wiki that points elsewhere is refused. Wiki indexing and `.order` files follow the same rule, and `.order` files, indexed pages and indexed text all have size limits. Local images come through the `lectern-asset:` protocol under the same rule.
 - **Themes:** theme token values may use only colour and arithmetic functions (`rgb()`, `oklch()`, `color-mix()`, `calc()`, `var()`…); `url()`, `image-set()` and anything else that could load a resource is rejected.
 - **Remote images:** blocked by default, both in the renderer and by a network filter in the main process.
 - **Permissions:** every permission request is denied except writing to the clipboard (code-block copy buttons).
 - **Electron fuses:** `RunAsNode`, `NODE_OPTIONS` and the inspector flags are off in packaged builds, and the app loads only from its integrity-checked `asar`.
-- **Your files stay untouched:** the app reads documents and writes only its own `settings.json`, `state.json` and themes folder.
+- **Your files stay untouched:** the app reads documents and writes only its own `settings.json`, `state.json`, `session.json` and themes folder.
 
 ## Project layout
 
@@ -496,6 +497,7 @@ npm run test:e2e
 - `e2e/live-reload.spec.ts` and `e2e/github-wiki.spec.ts`: on copies of the fixtures, an on-screen edit is highlighted in place; a GitHub wiki opens on Home with its sidebar and footer, `[[Page]]` links open pages wherever they live, and editing `_Footer.md` updates the open page
 - `e2e/crash-recovery.spec.ts`: a window whose page crashes or freezes offers to reload and gets its tabs back, or goes to the start screen
 - `e2e/reopen-tabs.spec.ts`: windows, tabs and reading positions come back after a restart, skipping deleted pages, unless the setting is off
+- `e2e/attachments.spec.ts`: a linked PDF opens in its app; a script, a symlink out of the folder and a missing file do not
 - `e2e/section-pdf.spec.ts`: **File › Export Wiki as PDF** and a folder's **Export as PDF** save one PDF of the sample wiki, or of one folder, with a page per sheet and bookmarks
 
 The **Tests** workflow (`.github/workflows/tests.yml`) runs lint, type checks and both test suites on every pull request and every push to `main`. The unit and end-to-end tests run on macOS and Windows.
@@ -503,4 +505,3 @@ The **Tests** workflow (`.github/workflows/tests.yml`) runs lint, type checks an
 ## Known limitations
 
 - The Windows build (frameless chrome, menu button, Squirrel registration) has not been tested on Windows yet.
-- Links to non-Markdown local files (PDFs and similar) do nothing.
