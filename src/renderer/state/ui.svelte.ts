@@ -21,6 +21,7 @@ const DEFAULT_PERSISTED: PersistedState = {
   pinned: [],
   bookmarks: [],
   wikiTheme: {},
+  releaseNotesSeen: null,
 };
 
 /** Window-wide UI state shared by the chrome components. */

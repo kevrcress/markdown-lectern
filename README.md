@@ -29,6 +29,7 @@
 Demo content: the [Microsoft Code-With Engineering Playbook](https://github.com/microsoft/code-with-engineering-playbook), licensed CC BY 4.0.
 
 ## Overview
+
 A read-only Markdown viewer for macOS and Windows. Open a single `.md` file, or open a documentation folder (including a GitHub or Azure DevOps wiki) and browse it like a docs site. Lectern never writes to your documents.
 
 - Single files and wiki folders, in tabs; a tab drags out into its own window
@@ -49,6 +50,7 @@ The design (layout, tokens, components, interactions) lives in [`docs/design/HAN
 - [Using Markdown Lectern](#using-markdown-lectern)
 - [Building from source](#building-from-source)
 - [Building installers](#building-installers)
+- [Versioning](#versioning)
 - [Code signing](#code-signing)
 - [Themes](#themes)
 - [Settings](#settings)
@@ -226,6 +228,25 @@ Build the Windows installer on Windows. Cross-building Squirrel installers from 
 - **Windows:** the installer's Squirrel hooks (`handleSquirrelEvent` in `src/main/squirrel.ts`) register the app for `.md` and `.markdown` under the current user and add it to **Open with**. Windows lets only the user choose the default app: **Settings › Apps › Default apps**. Uninstalling removes the registration.
 
 Double-clicking a file while the app runs opens it as a tab in the running window (single-instance lock; macOS `open-file`, Windows command-line hand-off).
+
+## Versioning
+
+Every change that ships in the app gets a new version and a release note. After an update, the start screen shows **What's new** with the notes for each version since the one you last dismissed. Closing it with **×** hides it until the next version; **What's new in …** at the top right brings it back.
+
+1. Raise the version. Use `patch` for fixes, `minor` for new features and `major` for changes that break something people rely on:
+
+   ```bash
+   npm run version:bump -- minor
+   ```
+
+   This updates `package.json` and `package-lock.json` and adds an empty entry for the new version at the top of `RELEASE_NOTES` in `src/renderer/release-notes.ts`.
+
+2. List what changed in that entry, one line per change, written for people using the app. `npm test` fails while the entry is empty.
+
+Checks:
+
+- `npm run version:check` compares your branch with `origin/main`. It fails when app files changed (anything under `src/`, `packages/*/src/` or `build/`, the build configs, or dependencies) without a higher version, or when the newest release note is not for the current version. Tests, docs, fixtures, CI and scripts do not need a new version.
+- The **Version** workflow runs that check on every pull request, and tags each new version on `main` as `v<version>`.
 
 ## Code signing
 

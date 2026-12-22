@@ -1,7 +1,7 @@
 {
   "name": "markdown-lectern",
   "productName": "Markdown Lectern",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "A read-only Markdown and Azure DevOps wiki viewer.",
   "license": "MIT",
@@ -25,7 +25,9 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test:e2e": "electron-forge package && playwright test",
-    "icons": "node scripts/make-icons.mjs"
+    "icons": "node scripts/make-icons.mjs",
+    "version:bump": "node scripts/version.mjs bump",
+    "version:check": "node scripts/version.mjs check"
   },
   "devDependencies": {
     "@electron-forge/cli": "^8.0.1",

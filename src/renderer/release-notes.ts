@@ -1,0 +1,50 @@
+/**
+ * What changed in each release, newest first, shown on the start screen after an update.
+ *
+ * `npm run version:bump -- patch|minor|major` raises the version and adds an empty entry at the top; list the
+ * changes in it. `npm test` fails while the newest entry is empty or not for the app's version, and the Version
+ * check fails a pull request that changes the app without a bump. The panel comes back for everyone whose last
+ * dismissed version is older. See README > Versioning.
+ */
+export interface ReleaseNote {
+  /** The app version, as in package.json. */
+  readonly version: string;
+  /** Release date, YYYY-MM-DD. */
+  readonly date: string;
+  /** One line per change, written for people using the app. */
+  readonly changes: readonly string[];
+}
+
+export const RELEASE_NOTES: readonly ReleaseNote[] = [
+  {
+    version: '0.2.0',
+    date: '2026-12-18',
+    changes: [
+      'What changed in each update now appears here on the start screen. Close it with ×, and reopen it any time from "What\'s new" at the top right.',
+    ],
+  },
+  {
+    version: '0.1.0',
+    date: '2026-12-17',
+    changes: [
+      'Export a folder, a page with its sub-pages, or the whole wiki as one PDF, with a contents page and working links.',
+      "A folder's README.md (or index.md) is now the folder's own page. Turn it off in View › Use README as Folder Page.",
+      'GitHub wikis: [[Page]] links, Home listed first, and _Sidebar and _Footer shown around every page.',
+      'Right-click a tab or a sidebar page to copy its path, and print or save any page as a PDF.',
+      'Each tab has its own back and forward, from the top-bar arrows or the mouse side buttons.',
+      'Changed text is highlighted more clearly when a page reloads, and long outline headings stay tidy.',
+    ],
+  },
+];
+
+/**
+ * The releases to show automatically: every release newer than the one last dismissed. Nothing when the newest
+ * release was dismissed. When the dismissed version is unknown (first run, or notes since removed), only the
+ * newest release, so a first run is not a wall of history.
+ */
+export function unseenReleases(notes: readonly ReleaseNote[], seen: string | null): readonly ReleaseNote[] {
+  const latest = notes[0];
+  if (!latest || seen === latest.version) return [];
+  const at = seen === null ? -1 : notes.findIndex((n) => n.version === seen);
+  return at > 0 ? notes.slice(0, at) : [latest];
+}

@@ -23,6 +23,7 @@ import {
   getState,
   noteRecent,
   addBookmark,
+  dismissReleaseNotes,
   parseBookmark,
   pin,
   removeBookmark,
@@ -208,6 +209,7 @@ export function registerIpc(): void {
     return known ? acceptTargets([p]) : [];
   });
   ipcMain.on(IPC.unpin, (_event, p: unknown) => unpin(p));
+  ipcMain.on(IPC.dismissReleaseNotes, (_event, version: unknown) => dismissReleaseNotes(version));
 
   ipcMain.handle(IPC.duplicateTheme, (_event, id: unknown) => duplicateTheme(id));
   ipcMain.handle(IPC.setThemeToken, (_event, id: unknown, token: unknown, value: unknown) =>
