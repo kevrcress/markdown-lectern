@@ -3,6 +3,7 @@ import { splitFrontMatter } from './frontmatter';
 import { ensureLanguages, highlightSync } from './highlight';
 import { createMarkdown } from './markdown/create';
 import type { RenderEnv } from './markdown/env';
+import { loadMath } from './math';
 import { computeBlocks } from './markdown/structure';
 import { sanitize } from './sanitize';
 import type { FileContext, RenderResult } from './types';
@@ -26,6 +27,7 @@ export async function render(markdown: string, ctx: FileContext = {}): Promise<R
   const tokens = engine.parse(body, env);
   if (env.langs && env.langs.size > 0) await ensureLanguages(env.langs);
   env.highlight = highlightSync;
+  if (env.hasMath || env.langs?.has('math')) env.renderMath = await loadMath();
   const raw = engine.renderer.render(tokens, engine.options, env);
 
   const { root, blockedRemoteImages } = sanitize(raw, ctx);

@@ -4,6 +4,7 @@ import footnote from 'markdown-it-footnote';
 import { slug } from 'github-slugger';
 import { alertsPlugin } from './alerts';
 import { codePlugin } from './code';
+import { mathPlugin } from './math';
 import { structurePlugin } from './structure';
 import { tasksPlugin } from './tasks';
 import { wikiLinksPlugin } from './wikilinks';
@@ -22,6 +23,7 @@ export function createMarkdown(): MarkdownIt {
   const md = markdownIt({ html: true, linkify: true, typographer: false });
   md.use(footnote);
   md.use(codePlugin);
+  md.use(mathPlugin);
   md.use(alertsPlugin);
   md.use(tasksPlugin);
   md.use(wikiLinksPlugin);

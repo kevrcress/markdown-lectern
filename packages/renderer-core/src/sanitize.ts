@@ -42,6 +42,11 @@ const ALLOWED_CLASSES = new Set([
   'footnote-ref',
   'footnote-backref',
   'footnote-item',
+  'math-block',
+  'math-error',
+  // Column alignment inside a formula.
+  'tml-left',
+  'tml-right',
 ]);
 
 const FORBID_TAGS = [
@@ -176,7 +181,7 @@ function applyImage(img: HTMLImageElement, res: ImageResolution, ctx: FileContex
  */
 export function sanitize(html: string, ctx: FileContext = {}): SanitizeResult {
   const fragment = getPurifier().sanitize(html, {
-    USE_PROFILES: { html: true, svg: true },
+    USE_PROFILES: { html: true, svg: true, mathMl: true },
     FORBID_TAGS,
     FORBID_ATTR,
     ALLOW_DATA_ATTR: true,

@@ -39,7 +39,7 @@ A read-only Markdown viewer for macOS and Windows. Open a single `.md` file, or 
 - Quick open (⌘K / Ctrl+K) over page titles, headings and full text
 - Print, or export a clean PDF that keeps headings with their text and never clips code or tables, for one page or a whole folder or wiki
 - Three built-in themes plus your own themes as JSON or CSS files, hot-reloaded, with an in-app editor
-- Syntax highlighting, Mermaid diagrams, GitHub alerts, task lists, footnotes, front matter, `[[_TOC_]]`
+- Syntax highlighting, math (`$…$`, `$$…$$`), Mermaid diagrams, GitHub alerts, task lists, footnotes, front matter, `[[_TOC_]]`
 - Sandboxed renderer, sanitized HTML, no network access unless you allow remote images
 
 The design (layout, tokens, components, interactions) lives in [`docs/design/HANDOFF.md`](docs/design/HANDOFF.md).
@@ -498,6 +498,7 @@ npm run test:e2e
 - `e2e/crash-recovery.spec.ts`: a window whose page crashes or freezes offers to reload and gets its tabs back, or goes to the start screen
 - `e2e/reopen-tabs.spec.ts`: windows, tabs and reading positions come back after a restart, skipping deleted pages, unless the setting is off
 - `e2e/attachments.spec.ts`: a linked PDF opens in its app; a script, a symlink out of the folder and a missing file do not
+- `e2e/math.spec.ts`: formulas are laid out in the theme's colour, and dollar amounts stay text
 - `e2e/section-pdf.spec.ts`: **File › Export Wiki as PDF** and a folder's **Export as PDF** save one PDF of the sample wiki, or of one folder, with a page per sheet and bookmarks
 
 The **Tests** workflow (`.github/workflows/tests.yml`) runs lint, type checks and both test suites on every pull request and every push to `main`. The unit and end-to-end tests run on macOS and Windows.

@@ -2,6 +2,7 @@ import type { MarkdownIt, StateBlock } from 'markdown-it';
 import { ICONS } from './icons';
 import { escapeHtml, lineAttr } from './util';
 import type { RenderEnv } from './env';
+import { renderMathBlock } from './math';
 
 /**
  * Azure DevOps `::: mermaid` blocks. The body is kept as raw text and turned into a `mermaid` fence,
@@ -62,6 +63,7 @@ export function codePlugin(md: MarkdownIt): void {
       if (env) env.mermaidCount = (env.mermaidCount ?? 0) + 1;
       return `<div class="mermaid"${lineAttr(token)}><pre class="mermaid-src">${escapeHtml(token.content)}</pre></div>\n`;
     }
+    if (lang === 'math') return renderMathBlock(token.content.trim(), env, lineAttr(token));
     return renderCode(token.content, lang, env, lineAttr(token));
   };
 
