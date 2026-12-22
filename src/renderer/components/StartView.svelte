@@ -1,19 +1,35 @@
 <script lang="ts">
   import type { BookmarkItem, OpenTarget, PinnedItem, RecentItem } from '../../shared/api';
   import { displayFolder } from '../doc';
+  import ReleaseNotes from './ReleaseNotes.svelte';
 
   interface Props {
     pinned: readonly PinnedItem[];
     bookmarks: readonly BookmarkItem[];
     recent: readonly RecentItem[];
     homeDir: string | undefined;
+    /** The running app's version. */
+    version: string | undefined;
+    /** The newest release whose notes were dismissed. */
+    releaseNotesSeen: string | null;
     shortcut: (mac: string, other: string) => string;
     onOpenFile: () => void;
     onOpenFolder: () => void;
     onOpen: (target: OpenTarget) => void;
   }
 
-  let { pinned, bookmarks, recent, homeDir, shortcut, onOpenFile, onOpenFolder, onOpen }: Props = $props();
+  let {
+    pinned,
+    bookmarks,
+    recent,
+    homeDir,
+    version,
+    releaseNotesSeen,
+    shortcut,
+    onOpenFile,
+    onOpenFolder,
+    onOpen,
+  }: Props = $props();
 
   interface BookmarkGroup {
     readonly key: string;
@@ -127,6 +143,7 @@
 
 <main class="scroll" aria-label="Start">
   <div class="start">
+    <ReleaseNotes seen={releaseNotesSeen} {version} />
     <h1>Open a file or folder</h1>
     <p class="sub">Drop a Markdown file or a docs folder anywhere in this window.</p>
     <div class="drop">

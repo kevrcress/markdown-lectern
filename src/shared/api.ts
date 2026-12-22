@@ -131,6 +131,8 @@ export interface PersistedState {
   readonly bookmarks: readonly BookmarkItem[];
   /** Per-wiki theme overrides: wiki root → theme id. */
   readonly wikiTheme: Readonly<Record<string, string>>;
+  /** The newest release whose notes were dismissed on the start screen; null before the first dismissal. */
+  readonly releaseNotesSeen: string | null;
 }
 
 export interface PinnedItem {
@@ -228,6 +230,8 @@ export interface LecternApi {
   openThemeFile(id: string): Promise<void>;
   /** Use a theme for one wiki only, or clear the override with null. */
   setWikiTheme(root: string, id: string | null): Promise<void>;
+  /** Hide the start screen's release notes until a release newer than `version`. */
+  dismissReleaseNotes(version: string): void;
 
   /** Move a tab into a new window at a screen position (tab drag-out). */
   detachTab(target: OpenTarget, screenX: number, screenY: number): void;
@@ -310,6 +314,7 @@ export const IPC = {
   setThemeToken: 'lectern:set-theme-token',
   openThemeFile: 'lectern:open-theme-file',
   setWikiTheme: 'lectern:set-wiki-theme',
+  dismissReleaseNotes: 'lectern:dismiss-release-notes',
   detachTab: 'lectern:detach-tab',
   setWindowButtons: 'lectern:set-window-buttons',
   locateFile: 'lectern:locate-file',

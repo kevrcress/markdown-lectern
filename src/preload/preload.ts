@@ -54,6 +54,7 @@ const api: LecternApi = {
   setThemeToken: (id, token, value) => ipcRenderer.invoke(IPC.setThemeToken, id, token, value),
   openThemeFile: (id) => ipcRenderer.invoke(IPC.openThemeFile, id),
   setWikiTheme: (root, id) => ipcRenderer.invoke(IPC.setWikiTheme, root, id),
+  dismissReleaseNotes: (version) => ipcRenderer.send(IPC.dismissReleaseNotes, version),
   detachTab: (target, x, y) => ipcRenderer.send(IPC.detachTab, target, x, y),
   setWindowButtonsVisible: (visible) => ipcRenderer.send(IPC.setWindowButtons, visible),
 

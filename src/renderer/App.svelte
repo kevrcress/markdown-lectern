@@ -772,6 +772,8 @@
           bookmarks={ui.persisted.bookmarks}
           recent={ui.persisted.recent}
           homeDir={ui.info?.homeDir}
+          version={ui.info?.version}
+          releaseNotesSeen={ui.persisted.releaseNotesSeen}
           {shortcut}
           onOpenFile={() => void openFile()}
           onOpenFolder={() => void openFolder()}

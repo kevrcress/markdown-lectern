@@ -24,6 +24,7 @@ const DEFAULT_STATE: PersistedState = {
   pinned: [],
   bookmarks: [],
   wikiTheme: {},
+  releaseNotesSeen: null,
 };
 const MAX_RECENT = 40;
 const MAX_BOOKMARKS = 500;
@@ -148,7 +149,13 @@ function parseState(raw: unknown): PersistedState {
     pinned,
     bookmarks: bookmarks.slice(0, MAX_BOOKMARKS),
     wikiTheme,
+    releaseNotesSeen: parseVersion(raw['releaseNotesSeen']),
   };
+}
+
+/** A version string from the renderer or state.json, or null when it is not one. */
+export function parseVersion(raw: unknown): string | null {
+  return typeof raw === 'string' && /^[0-9A-Za-z.+-]{1,64}$/.test(raw) ? raw : null;
 }
 
 let settings: Settings = DEFAULT_SETTINGS;
@@ -264,6 +271,11 @@ export function setWikiTheme(root: unknown, id: unknown): void {
   if (typeof id === 'string') next[root] = id;
   else delete next[root];
   updateState({ wikiTheme: next });
+}
+
+export function dismissReleaseNotes(raw: unknown): void {
+  const version = parseVersion(raw);
+  if (version !== null && version !== state.releaseNotesSeen) updateState({ releaseNotesSeen: version });
 }
 
 export function onState(listener: (s: PersistedState) => void): void {

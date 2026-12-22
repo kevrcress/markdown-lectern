@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseBookmark } from './store';
+import { parseBookmark, parseVersion } from './store';
 
 describe('bookmarks', () => {
   it('keeps a wiki page inside its wiki, and single files', () => {
@@ -25,5 +25,17 @@ describe('bookmarks', () => {
   it('clips long titles', () => {
     const item = parseBookmark({ path: '/a.md', title: 'x'.repeat(1000), wikiRoot: null, folderTitle: '' });
     expect(item?.title).toHaveLength(300);
+  });
+});
+
+describe('release notes version', () => {
+  it('accepts version strings and rejects anything else', () => {
+    expect(parseVersion('0.1.0')).toBe('0.1.0');
+    expect(parseVersion('1.2.0-beta.1')).toBe('1.2.0-beta.1');
+    expect(parseVersion('')).toBeNull();
+    expect(parseVersion('../x')).toBeNull();
+    expect(parseVersion('1'.repeat(65))).toBeNull();
+    expect(parseVersion(1)).toBeNull();
+    expect(parseVersion(null)).toBeNull();
   });
 });
