@@ -8,6 +8,8 @@
   import type { Tab } from '../state/tabs.svelte';
   import type { WikiView } from '../state/wikis.svelte';
   import { showToast } from '../state/ui.svelte';
+  import { markZoomable, zoomItem, zoomTarget, type ZoomItem } from '../zoom';
+  import ZoomView from './ZoomView.svelte';
 
   interface Props {
     tab: Tab;
@@ -45,6 +47,8 @@
   let scroller: HTMLElement | undefined = $state();
   let body: HTMLElement | undefined = $state();
   let popover = $state<{ top: number; left: number; target: string; text: string } | null>(null);
+  /** The enlarged image or diagram, and the element it came from (focus returns there on close). */
+  let zoom = $state<{ item: ZoomItem; opener: HTMLElement } | null>(null);
 
   // The rail lists h2 to h4; the h1 is the page title.
   const outline = $derived<TocEntry[]>(tab.doc ? tab.doc.result.toc.filter((h) => h.level >= 2 && h.level <= 4) : []);
@@ -231,10 +235,27 @@
     spy();
   }
 
+  /** Enlarge the image or diagram at `target`. Returns false when there is none. */
+  function openZoom(target: Element): boolean {
+    const el = body ? zoomTarget(target, body) : null;
+    const item = el ? zoomItem(el) : null;
+    if (!el || !item) return false;
+    popover = null;
+    zoom = { item, opener: el };
+    return true;
+  }
+
+  function closeZoom(): void {
+    const opener = zoom?.opener;
+    zoom = null;
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
+  }
+
   function onClick(event: MouseEvent): void {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
     if (!target.closest('.linkpop')) popover = null;
+    if (openZoom(target)) return;
     if (target.closest('button.copy')) {
       void handleCopyClick(event);
       return;
@@ -277,14 +298,29 @@
     if (event.key === 'Escape') popover = null;
   }
 
+  /** Enter or Space on a focused image or diagram enlarges it. */
+  function onDocKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.target instanceof Element && openZoom(event.target)) event.preventDefault();
+  }
+
   // After each render or theme change: draw diagrams, replace images that fail to load, update the spy.
   $effect(() => {
     const html = tab.doc?.result.html;
     const currentTheme = theme;
     if (!html || !body || !scroller) return;
     const stop = drawDiagrams(body, scroller, currentTheme);
+    markZoomable(body);
     queueMicrotask(spy);
     return stop;
+  });
+
+  // A new render or theme redraws what the zoom view copied, so it closes.
+  $effect(() => {
+    void tab.doc?.result.html;
+    void theme;
+    zoom = null;
   });
 
   $effect(() => {
@@ -303,9 +339,18 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<!-- Delegated clicks for links and buttons inside the document; those are natively focusable. -->
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<main class="scroll" bind:this={scroller} onscroll={onScroll} onclick={onClick} aria-label="Document" tabindex="-1">
+<!-- Delegated clicks for links and buttons inside the document; those are natively focusable. Enter on a
+     focused image or diagram enlarges it (onDocKeydown). -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<main
+  class="scroll"
+  bind:this={scroller}
+  onscroll={onScroll}
+  onclick={onClick}
+  onkeydown={onDocKeydown}
+  aria-label="Document"
+  tabindex="-1"
+>
   {#if tab.error}
     <div class="doc">
       <div class="missing"><span><strong>Could not open this file</strong><br />{tab.error}</span></div>
@@ -339,3 +384,7 @@
     {/if}
   {/if}
 </main>
+
+{#if zoom}
+  <ZoomView item={zoom.item} onClose={closeZoom} />
+{/if}
