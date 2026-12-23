@@ -41,7 +41,9 @@ const session = (): string => readFileSync(path.join(work, 'profile', 'session.j
 async function openTwo(): Promise<Page> {
   const page = await launch(wiki);
   await expect(h1(page)).toHaveText('Platform Wiki');
-  await page.getByRole('button', { name: 'Glossary', exact: true }).click({ modifiers: ['ControlOrMeta'] });
+  // In the page tree: "Recently changed" may list the page too.
+  const tree = page.getByRole('navigation', { name: 'Pages and headings' });
+  await tree.getByRole('button', { name: 'Glossary', exact: true }).click({ modifiers: ['ControlOrMeta'] });
   await expect(page.getByRole('tab')).toHaveCount(2);
   return page;
 }
