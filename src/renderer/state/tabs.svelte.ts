@@ -1,6 +1,6 @@
 import type { RenderResult } from '@lectern/renderer-core';
 import { tick } from 'svelte';
-import type { FolderContext, FsEvent, OpenTarget, WikiSnapshot } from '../../shared/api';
+import type { FolderContext, FsEvent, OpenTarget, WikiSnapshot, WindowSession } from '../../shared/api';
 import { firstChangedLine, renderSingle, renderWikiPage } from '../doc';
 import { showToast, ui } from './ui.svelte';
 import { wikis, type WikiView } from './wikis.svelte';
@@ -33,6 +33,8 @@ export interface Tab {
   back: HistoryEntry[];
   forward: HistoryEntry[];
   scrollTop: number;
+  /** Brought back but not loaded yet: it loads the first time it is shown. Holds its title until then. */
+  asleep: { readonly title: string } | null;
 }
 
 /** A position in the document that survives a re-render: a heading id and the offset below it. */
@@ -77,6 +79,7 @@ function newTab(): Tab {
     back: [],
     forward: [],
     scrollTop: 0,
+    asleep: null,
   };
 }
 
@@ -140,7 +143,47 @@ class TabStore {
   title(tab: Tab): string {
     if (!tab.path) return 'New tab';
     const view = wikis.get(tab.wikiRoot);
+    if (!view && tab.asleep?.title) return tab.asleep.title;
     return view ? wikis.pageTitle(view, tab.path) : (tab.path.split('/').pop() ?? tab.path);
+  }
+
+  /** The open tabs, for bringing them back later. */
+  session(): WindowSession {
+    const open = this.tabs.filter((t) => t.path !== null);
+    return {
+      tabs: open.map((t) => ({ path: t.path ?? '', wikiRoot: t.wikiRoot, title: this.title(t) })),
+      active: open.findIndex((t) => t.id === this.activeId),
+    };
+  }
+
+  /** Bring back a window's tabs. Only the active one loads now; the others load when first shown. */
+  async restore(session: WindowSession): Promise<void> {
+    if (session.tabs.length === 0) return;
+    const restored = session.tabs.map((t): Tab => ({
+      ...newTab(),
+      path: t.path,
+      wikiRoot: t.wikiRoot,
+      asleep: { title: t.title },
+    }));
+    const active = restored[session.active] ?? newTab();
+    this.tabs = restored.includes(active) ? restored : [...restored, active];
+    this.activeId = active.id;
+    if (this.active) await this.wake(this.active);
+  }
+
+  /** Load a tab that was brought back but not shown yet. */
+  private async wake(tab: Tab): Promise<void> {
+    const { path, wikiRoot } = tab;
+    if (!tab.asleep || path === null) return;
+    const view = wikiRoot === null ? null : await wikis.open(wikiRoot);
+    if (!this.tabs.some((t) => t.id === tab.id)) {
+      // Closed while its wiki was opening.
+      if (view && !this.tabs.some((t) => t.wikiRoot === view.root)) wikis.release(view.root);
+      return;
+    }
+    if (!tab.asleep) return;
+    if (wikiRoot !== null && !view) tab.error = `${wikiRoot}: that folder could not be opened.`;
+    else await this.load(tab, path, null, view?.root ?? null);
   }
 
   /** Open files and folders. A file inside an open wiki opens as a page of that wiki. */
@@ -221,6 +264,7 @@ class TabStore {
     if (id === this.activeId) return;
     this.switchTo(id);
     const tab = this.active;
+    if (tab?.asleep) return this.wake(tab);
     await tick();
     if (tab) this.view?.afterRender({ scrollTop: tab.scrollTop });
   }
@@ -249,6 +293,7 @@ class TabStore {
       const next = this.tabs[Math.min(i, this.tabs.length - 1)];
       if (next) {
         this.activeId = next.id;
+        if (next.asleep) return this.wake(next);
         await tick();
         this.view?.afterRender({ scrollTop: next.scrollTop });
       }
@@ -257,7 +302,7 @@ class TabStore {
 
   /** Stop watching the tab's current file. Wiki pages are covered by the wiki's own watcher. */
   private detach(tab: Tab): void {
-    if (tab.path && tab.wikiRoot === null) window.lectern.unwatch(tab.path);
+    if (tab.path && tab.wikiRoot === null && !tab.asleep) window.lectern.unwatch(tab.path);
   }
 
   /** Follow a link in place, recording history. */
@@ -368,6 +413,7 @@ class TabStore {
     }
     tab.path = filePath;
     tab.wikiRoot = wikiRoot;
+    tab.asleep = null;
     tab.error = null;
     tab.gone = false;
     tab.doc = { path: filePath, text: read.file.text, result, folder, allowRemote: remote };
@@ -454,7 +500,7 @@ class TabStore {
       await wikis.loadChrome(owner);
       await this.reloadWiki(owner);
     }
-    for (const tab of this.tabs.filter((t) => samePath(t.path, event.path))) {
+    for (const tab of this.tabs.filter((t) => !t.asleep && samePath(t.path, event.path))) {
       if (event.kind === 'unlink') tab.gone = true;
       else await this.reload(tab, { notify: true });
     }

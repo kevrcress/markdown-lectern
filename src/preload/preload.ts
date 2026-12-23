@@ -30,6 +30,8 @@ const api: LecternApi = {
 
   takePendingPaths: () => ipcRenderer.invoke(IPC.takePendingPaths),
   onOpenPaths: (cb) => subscribe<OpenTarget[]>(IPC.openPaths, cb),
+  takeSession: () => ipcRenderer.invoke(IPC.takeSession),
+  reportSession: (session) => ipcRenderer.send(IPC.reportSession, session),
   openFileDialog: () => ipcRenderer.invoke(IPC.openFileDialog),
   openFolderDialog: () => ipcRenderer.invoke(IPC.openFolderDialog),
   locateFile: (previousPath) => ipcRenderer.invoke(IPC.locateFile, previousPath),

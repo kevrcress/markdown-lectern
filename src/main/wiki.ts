@@ -353,6 +353,11 @@ function release(wiki: Wiki): void {
   wikis.delete(wiki.root);
 }
 
+/** Forget every wiki a window's page had open: its page is starting over. */
+export function dropWikis(id: number): void {
+  for (const wiki of [...wikis.values()]) if (wiki.subscribers.delete(id)) release(wiki);
+}
+
 async function createWiki(root: string): Promise<Wiki | null> {
   try {
     if (!(await stat(root)).isDirectory()) return null;

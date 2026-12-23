@@ -36,7 +36,8 @@ import {
 import { duplicateTheme, listThemes, setThemeToken, themeFile, themesDir } from './themes';
 import { unwatchFile, watchFile } from './watch';
 import { closeWiki, openWiki, searchWiki } from './wiki';
-import { createWindow, popupAppMenu, takePending } from './windows';
+import { grantedSession, parseSession } from './session';
+import { createWindow, popupAppMenu, setSession, takePending, takeSession } from './windows';
 
 const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
 
@@ -163,6 +164,14 @@ export function registerIpc(): void {
     version: app.getVersion(),
   }));
   ipcMain.handle(IPC.takePendingPaths, (event) => takePending(event.sender.id));
+  ipcMain.handle(IPC.takeSession, (event) => {
+    const session = takeSession(event.sender.id);
+    return session && grantedSession(session);
+  });
+  ipcMain.on(IPC.reportSession, (event, raw: unknown) => {
+    const session = parseSession(raw);
+    if (session) setSession(event.sender.id, session);
+  });
   ipcMain.handle(IPC.openFileDialog, (event) => showOpenDialog(windowOf(event)));
   ipcMain.handle(IPC.openFolderDialog, (event) => showOpenFolderDialog(windowOf(event)));
   ipcMain.handle(IPC.locateFile, async (event, previous: unknown) => {

@@ -1,6 +1,8 @@
-import { BrowserWindow, Menu } from 'electron';
+import { BrowserWindow, dialog, Menu } from 'electron';
 import path from 'node:path';
-import { APP_SCHEME, IPC, type OpenTarget } from '../shared/api';
+import { APP_SCHEME, IPC, type OpenTarget, type WindowSession } from '../shared/api';
+import { dropContents } from './watch';
+import { dropWikis } from './wiki';
 
 /**
  * Window management. Tabs live in the renderer; main only knows windows. Paths to open are queued per
@@ -11,8 +13,10 @@ const DEV_URL = MAIN_WINDOW_VITE_DEV_SERVER_URL;
 export const PROD_ORIGIN = `${APP_SCHEME}://app`;
 
 const pending = new Map<number, OpenTarget[]>();
-/** Paths a window's renderer has already taken, re-queued if the page reloads (for example Vite in dev). */
-const taken = new Map<number, OpenTarget[]>();
+/** The tabs each window last reported. */
+const sessions = new Map<number, WindowSession>();
+/** Tabs waiting to be brought back in a window whose page was reloaded (after a crash, or by Vite in dev). */
+const restoring = new Map<number, WindowSession>();
 const ready = new Set<number>();
 let lastFocused: BrowserWindow | null = null;
 
@@ -50,12 +54,12 @@ export function createWindow(paths: readonly OpenTarget[] = [], at?: { x: number
   win.on('focus', () => (lastFocused = win));
   win.on('maximize', () => win.webContents.send(IPC.winMaximized, true));
   win.on('unmaximize', () => win.webContents.send(IPC.winMaximized, false));
-  win.webContents.on('did-start-loading', () => {
-    if (ready.delete(id)) pending.set(id, [...(taken.get(id) ?? []), ...(pending.get(id) ?? [])]);
-  });
+  win.webContents.on('did-start-loading', () => pageLost(id));
+  recoverFromCrashes(win);
   win.on('closed', () => {
     pending.delete(id);
-    taken.delete(id);
+    sessions.delete(id);
+    restoring.delete(id);
     ready.delete(id);
     if (lastFocused === win) lastFocused = null;
   });
@@ -72,10 +76,95 @@ export function createWindow(paths: readonly OpenTarget[] = [], at?: { x: number
   return win;
 }
 
-function mergeTargets(a: readonly OpenTarget[], b: readonly OpenTarget[]): OpenTarget[] {
-  const out = [...a];
-  for (const t of b) if (!out.some((o) => o.path === t.path)) out.push(t);
-  return out;
+/** A window's page is gone or starting over: queue its tabs and drop what it was watching. */
+function pageLost(id: number): void {
+  if (!ready.delete(id)) return;
+  const session = sessions.get(id);
+  if (session) restoring.set(id, session);
+  dropContents(id);
+  dropWikis(id);
+}
+
+/**
+ * Offer a way out when a window's page crashes or freezes, instead of leaving it blank or stuck. Nothing
+ * reloads by itself, so a document that crashes every time cannot cause a loop: the start screen is always
+ * one of the choices.
+ */
+function recoverFromCrashes(win: BrowserWindow): void {
+  const { webContents } = win;
+  const { id } = webContents;
+  /** The user chose to reload a frozen page: its process is ended on purpose, so do not ask again. */
+  let reloading = false;
+  let asking: AbortController | null = null;
+
+  webContents.on('render-process-gone', (_event, details) => {
+    if (details.reason === 'clean-exit' || win.isDestroyed()) return;
+    asking?.abort();
+    pageLost(id);
+    if (reloading) {
+      reloading = false;
+      webContents.reload();
+      return;
+    }
+    console.error(`[window] page process gone: ${details.reason} (${details.exitCode})`);
+    void dialog
+      .showMessageBox(win, {
+        type: 'error',
+        message: 'This window stopped working',
+        detail: 'Your files are not affected. Reload to bring back the tabs you had open.',
+        buttons: ['Reload', 'Go to Start Screen', 'Close Window'],
+        defaultId: 0,
+        cancelId: 2,
+        noLink: true,
+      })
+      .then(({ response }) => {
+        if (win.isDestroyed()) return;
+        if (response === 2) {
+          win.destroy();
+          return;
+        }
+        if (response === 1) {
+          sessions.delete(id);
+          restoring.delete(id);
+        }
+        webContents.reload();
+      });
+  });
+
+  win.on('unresponsive', () => {
+    if (asking) return;
+    const controller = new AbortController();
+    asking = controller;
+    void dialog
+      .showMessageBox(win, {
+        type: 'warning',
+        message: 'This window is not responding',
+        detail: 'You can wait for it, or reload it and bring back the tabs you had open.',
+        buttons: ['Wait', 'Reload'],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true,
+        signal: controller.signal,
+      })
+      .then(({ response }) => {
+        if (asking === controller) asking = null;
+        if (response !== 1 || controller.signal.aborted || win.isDestroyed()) return;
+        reloading = true;
+        webContents.forcefullyCrashRenderer();
+      });
+  });
+  win.on('responsive', () => asking?.abort());
+}
+
+export function setSession(contentsId: number, session: WindowSession): void {
+  sessions.set(contentsId, session);
+}
+
+/** Called by a renderer as it starts: returns and clears the tabs it should bring back. */
+export function takeSession(contentsId: number): WindowSession | null {
+  const session = restoring.get(contentsId) ?? null;
+  restoring.delete(contentsId);
+  return session;
 }
 
 /** Called by a renderer when it is ready: returns and clears its queued paths. */
@@ -83,7 +172,6 @@ export function takePending(contentsId: number): OpenTarget[] {
   ready.add(contentsId);
   const paths = pending.get(contentsId) ?? [];
   pending.set(contentsId, []);
-  taken.set(contentsId, mergeTargets(taken.get(contentsId) ?? [], paths));
   return paths;
 }
 
@@ -96,10 +184,8 @@ export function openPaths(paths: readonly OpenTarget[]): void {
     return;
   }
   const id = win.webContents.id;
-  if (ready.has(id)) {
-    win.webContents.send(IPC.openPaths, paths);
-    taken.set(id, mergeTargets(taken.get(id) ?? [], paths));
-  } else pending.set(id, [...(pending.get(id) ?? []), ...paths]);
+  if (ready.has(id)) win.webContents.send(IPC.openPaths, paths);
+  else pending.set(id, [...(pending.get(id) ?? []), ...paths]);
   if (win.isMinimized()) win.restore();
   win.focus();
 }

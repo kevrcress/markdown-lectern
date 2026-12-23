@@ -40,6 +40,8 @@
   /** Focus mode hides the rail and fades the top bar; `peek` reveals the bar when the pointer nears the top. */
   let focusMode = $state(false);
   let peek = $state(false);
+  /** Tabs from before a reload are back, so the main process may be told what is open. */
+  let restored = $state(false);
 
   /** A wiki can carry its own theme; otherwise the global choice applies. */
   const wikiThemeId = $derived(active?.wikiRoot ? ui.persisted.wikiTheme[active.wikiRoot] : undefined);
@@ -69,6 +71,10 @@
 
   $effect(() => {
     if (theme) applyThemeTokens(theme);
+  });
+
+  $effect(() => {
+    if (restored) window.lectern.reportSession(tabs.session());
   });
 
   $effect(() => {
@@ -658,6 +664,9 @@
       ui.settings = settings;
       ui.persisted = persisted;
       ui.themes = themes;
+      const session = await window.lectern.takeSession();
+      if (session) await tabs.restore(session);
+      restored = true;
       await tabs.open(await window.lectern.takePendingPaths());
     })();
     return () => offs.forEach((off) => off());
