@@ -256,6 +256,7 @@ export type MenuCommand =
   | 'open-in-editor'
   | 'toggle-bookmark'
   | 'toggle-bookmark-section'
+  | 'copy-section-link'
   | 'quick-open'
   | 'focus-mode'
   | 'link-map'

@@ -29,6 +29,7 @@
   import { tabs, type DocViewHooks, type PageAnchor, type Tab } from './state/tabs.svelte';
   import { dismissToast, showToast, ui } from './state/ui.svelte';
   import { wikis, type WikiView } from './state/wikis.svelte';
+  import { matchFileLink, matchLink, sectionLink, type LinkMatch } from './section-link';
   import { applyThemeTokens, printTheme, readerForTheme, stepSize } from './theme';
 
   const platform = window.lectern.platform;
@@ -281,6 +282,25 @@
     else toggleBookmarkFor(tab.path, tab.wikiRoot, heading);
   }
 
+  /** Copy a Markdown link to a section: from the wiki's top folder, so it holds no path of this computer. */
+  function copySectionLink(tab: Tab | undefined, heading: BookmarkHeading | undefined): void {
+    if (!tab?.path || !tab.doc || !heading) {
+      showToast('There is no section heading here to link to.');
+      return;
+    }
+    const view = wikis.get(tab.wikiRoot);
+    const title = view ? wikis.pageTitle(view, tab.path) : null;
+    window.lectern.copyText(sectionLink({ path: relativePath(tab.path, tab.wikiRoot), title, heading }));
+    showToast(`Link copied. Paste it into a page of this folder, or into Quick Open (${shortcut('⌘K', 'Ctrl+K')}).`);
+  }
+
+  /** A link pasted into Quick Open leads only to pages of the open wiki, or to the open file. */
+  function matchPastedLink(query: string): LinkMatch | null {
+    return activeWiki
+      ? matchLink(query, activeWiki.index, (path) => wikis.pageTitle(activeWiki, path))
+      : matchFileLink(query, active?.path ?? null);
+  }
+
   /** The right-click menu for a heading, on the page or in the sidebar. */
   async function showHeadingMenu(tab: Tab | undefined, heading: BookmarkHeading, event: MouseEvent): Promise<void> {
     const path = tab?.path;
@@ -288,10 +308,12 @@
     const marked = isBookmarked(path, heading.id);
     const items: ContextMenuItem[] = [
       { id: 'bookmark', label: marked ? 'Remove Section Bookmark' : 'Bookmark This Section', enabled: !tab.gone },
+      { id: 'copy-link', label: 'Copy Link to Section' },
     ];
     const wikiRoot = tab.wikiRoot;
     const choice = await window.lectern.contextMenu(items, event.clientX, event.clientY);
     if (choice === 'bookmark') toggleBookmarkFor(path, wikiRoot, heading);
+    else if (choice === 'copy-link') copySectionLink(tab, heading);
   }
 
   /** Bookmark a page (of the wiki at `wikiRoot`, or a single file) or a section of it, or remove its bookmark. */
@@ -747,6 +769,9 @@
       case 'toggle-bookmark-section':
         toggleSectionBookmark();
         break;
+      case 'copy-section-link':
+        copySectionLink(tabs.active, outline[scrolled[reading].activeHeading]);
+        break;
       case 'open-folder':
         void openFolder();
         break;
@@ -1070,6 +1095,7 @@
         recentPages={tabs.recentPages}
         recentFiles={ui.persisted.recent}
         initialQuery={quickQuery}
+        matchLink={matchPastedLink}
         {shortcut}
         onOpen={onQuickResult}
         onClose={closeQuick}
