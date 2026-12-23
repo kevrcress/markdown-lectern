@@ -16,6 +16,7 @@ export interface MenuActions {
   setShowHiddenFolders(on: boolean): void;
   setFolderReadmeAsPage(on: boolean): void;
   setReopenTabs(on: boolean): void;
+  setCheckForUpdates(on: boolean): void;
   installCli(): void;
   removeCli(): void;
 }
@@ -159,6 +160,13 @@ export function buildMenu(
         {
           label: 'Markdown Guide',
           click: () => void shell.openExternal('https://commonmark.org/help/'),
+        },
+        { type: 'separator' },
+        {
+          label: 'Check for New Versions',
+          type: 'checkbox',
+          checked: settings.checkForUpdates,
+          click: (item) => actions.setCheckForUpdates(item.checked),
         },
       ],
     },

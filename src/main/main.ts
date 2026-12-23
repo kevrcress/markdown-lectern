@@ -8,6 +8,7 @@ import { buildMenu, type MenuActions } from './menu';
 import { handleAppProtocol, handleAssetProtocol, registerSchemes } from './protocols';
 import { blockRemoteImages, denyPermissions, hardenWebContents, setRemoteImagesAllowed } from './security';
 import { handleSquirrelEvent } from './squirrel';
+import { checkForUpdate, RELEASES_API, setCurrentUpdate } from './update';
 import {
   closeStore,
   getSettings,
@@ -108,6 +109,7 @@ function start(): void {
       setShowHiddenFolders: (on) => updateSettings({ showHiddenFolders: on }),
       setFolderReadmeAsPage: (on) => updateSettings({ folderReadmeAsPage: on }),
       setReopenTabs: (on) => updateSettings({ reopenTabs: on }),
+      setCheckForUpdates: (on) => updateSettings({ checkForUpdates: on }),
       installCli: () => void installCliCommand(targetWindow()).then(refreshMenu),
       removeCli: () => void removeCliCommand(targetWindow()).then(refreshMenu),
     };
@@ -121,7 +123,29 @@ function start(): void {
     rebuild();
     void refreshMenu();
 
+    // The new-version check, off until the user turns it on: packaged builds then ask GitHub once per launch, a
+    // few seconds after starting. LECTERN_UPDATE_URL points it elsewhere (the tests use a local server).
+    const updateUrl = process.env['LECTERN_UPDATE_URL'] ?? (app.isPackaged ? RELEASES_API : null);
+    let updateChecked = false;
+    const checkUpdates = (): void => {
+      if (updateChecked || !updateUrl || !getSettings().checkForUpdates) return;
+      updateChecked = true;
+      void checkForUpdate(app.getVersion(), updateUrl).then((update) => {
+        if (!update || !getSettings().checkForUpdates) return;
+        setCurrentUpdate(update);
+        broadcast(IPC.update, update);
+      });
+    };
+    setTimeout(checkUpdates, Number(process.env['LECTERN_UPDATE_DELAY'] ?? 5000));
+
     onSettings((settings) => {
+      // Turning the check off hides a notice already shown; turning it on checks now if it has not run.
+      if (!settings.checkForUpdates) {
+        setCurrentUpdate(null);
+        broadcast(IPC.update, null);
+      } else {
+        checkUpdates();
+      }
       setRemoteImagesAllowed(settings.loadRemoteImages);
       void setShowHiddenFolders(settings.showHiddenFolders);
       setFolderReadmeAsPage(settings.folderReadmeAsPage);

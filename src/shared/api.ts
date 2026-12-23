@@ -125,6 +125,15 @@ export interface Settings {
   readonly folderReadmeAsPage: boolean;
   /** Bring back the windows and tabs from last time when the app starts. On by default. */
   readonly reopenTabs: boolean;
+  /** Ask GitHub once per launch whether a newer version has been released. Off until the user turns it on. */
+  readonly checkForUpdates: boolean;
+}
+
+/** A newer version of the app, found by the new-version check. */
+export interface UpdateInfo {
+  readonly version: string;
+  /** The release's page on GitHub. */
+  readonly url: string;
 }
 
 /** App state the user does not edit by hand: the chosen theme and reader overrides per theme. */
@@ -312,6 +321,11 @@ export interface LecternApi {
   /** Whether the system is in dark mode, and changes to it. */
   systemDark(): Promise<boolean>;
   onSystemDark(cb: (dark: boolean) => void): Unsubscribe;
+  /** A newer version found by the new-version check, or null; and changes to it. */
+  getUpdate(): Promise<UpdateInfo | null>;
+  onUpdate(cb: (update: UpdateInfo | null) => void): Unsubscribe;
+  /** Open the newer version's release page in the browser. */
+  openUpdate(): void;
   openThemesFolder(): Promise<void>;
 
   /**
@@ -391,6 +405,9 @@ export const IPC = {
   listThemes: 'lectern:list-themes',
   getSystemDark: 'lectern:get-system-dark',
   systemDark: 'lectern:system-dark',
+  getUpdate: 'lectern:get-update',
+  update: 'lectern:update',
+  openUpdate: 'lectern:open-update',
   themes: 'lectern:themes',
   openThemesFolder: 'lectern:open-themes-folder',
   menu: 'lectern:menu',

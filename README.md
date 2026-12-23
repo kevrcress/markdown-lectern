@@ -40,7 +40,7 @@ A read-only Markdown viewer for macOS and Windows. Open a single `.md` file, or 
 - Print, or export a clean PDF that keeps headings with their text and never clips code or tables, for one page or a whole folder or wiki
 - Three built-in themes plus your own themes as JSON or CSS files, hot-reloaded, with an in-app editor
 - Syntax highlighting, math (`$…$`, `$$…$$`), Mermaid diagrams, GitHub alerts, task lists, footnotes, front matter, `[[_TOC_]]`
-- Sandboxed renderer, sanitized HTML, no network access unless you allow remote images
+- Sandboxed renderer, sanitized HTML, no network access unless you turn on the new-version check or allow remote images
 
 The design (layout, tokens, components, interactions) lives in [`docs/design/HANDOFF.md`](docs/design/HANDOFF.md).
 
@@ -134,6 +134,12 @@ Click an image or a diagram, or press Enter when it has keyboard focus (Tab), to
 - **Close:** Esc, the **✕** button, or click beside the picture. Keyboard focus goes back to where it was.
 
 Diagrams are redrawn at every size, so they stay sharp, in the theme's colours. An image that is a link opens the link instead.
+
+### New versions
+
+Turn on **Help › Check for New Versions** and Lectern asks GitHub once each time it starts whether a newer version has been released. If one has, a message says so and the start screen shows **Version … is available** with a **Download** link to the release page. Lectern does not update itself. The check is off until you turn it on.
+
+The request sends nothing about you or your files: no cookies, not even which version you have, just a fixed app name that GitHub requires. When you are offline, nothing happens.
 
 ### Recently changed pages
 
@@ -405,7 +411,8 @@ In a wiki, **Use this theme only for “…”** gives that wiki its own theme. 
   "loadRemoteImages": false,
   "showHiddenFolders": false,
   "folderReadmeAsPage": true,
-  "reopenTabs": true
+  "reopenTabs": true,
+  "checkForUpdates": false
 }
 ```
 
@@ -416,6 +423,7 @@ In a wiki, **Use this theme only for “…”** gives that wiki its own theme. 
 | `showHiddenFolders`  | `false` | Scan and show hidden folders such as `.github` or `.claude` in opened folders. Also toggled by **View › Show Hidden Folders**; open folders update at once. `.git`, `.svn`, `.hg` and `.attachments` stay out of the tree either way.                                                                                                                                                                                                                                                  |
 | `folderReadmeAsPage` | `true`  | A folder's `README.md` (or `index.md`, if it has no README) is the folder's own page: clicking the folder opens it, links to the folder (`guides/`) reach it, and quick open and breadcrumbs call it by the folder's name. A `README.md` at the root is listed first unless a root `.order` sets the order. Where an Azure DevOps `Folder.md` sits beside the folder, that stays the folder's page. Also toggled by **View › Use README as Folder Page**; open folders update at once. |
 | `reopenTabs`         | `true`  | Bring back the windows and tabs from last time, each at the place you were reading. Files that have moved are skipped. Also toggled by **View › Reopen Tabs at Startup**; turning it off forgets the saved tabs.                                                                                                                                                                                                                                                                       |
+| `checkForUpdates`    | `false` | Ask GitHub once per launch whether a newer version has been released, and say so if it has. The request carries no cookies and nothing about you. Also toggled by **Help › Check for New Versions**.                                                                                                                                                                                                                                                                                   |
 
 ## Azure DevOps wikis
 
@@ -480,6 +488,7 @@ Documents are untrusted input.
 - **Files:** the renderer can read only inside folders you opened (a file's folder, or a wiki root). The check runs in the main process on the canonical path (symlinks, `..` and letter case resolved by the file system), compared exactly, so a symlink inside a wiki that points elsewhere is refused. Wiki indexing and `.order` files follow the same rule, and `.order` files, indexed pages and indexed text all have size limits. Local images come through the `lectern-asset:` protocol under the same rule.
 - **Themes:** theme token values may use only colour and arithmetic functions (`rgb()`, `oklch()`, `color-mix()`, `calc()`, `var()`…); `url()`, `image-set()` and anything else that could load a resource is rejected.
 - **Remote images:** blocked by default, both in the renderer and by a network filter in the main process.
+- **Network:** apart from remote images you allow, the only request is the new-version check (`src/main/update.ts`), and only once you turn it on with **Help › Check for New Versions**: one call per launch to GitHub's public releases API, without cookies or the app version, made by the main process. Its **Download** link opens only a release page of this repository, checked in the main process.
 - **Permissions:** every permission request is denied except writing to the clipboard (code-block copy buttons).
 - **Electron fuses:** `RunAsNode`, `NODE_OPTIONS` and the inspector flags are off in packaged builds, and the app loads only from its integrity-checked `asar`.
 - **Your files stay untouched:** the app reads documents and writes only its own `settings.json`, `state.json`, `session.json` and themes folder, plus the `lectern` terminal command when you install it (macOS) or the installer writes it (Windows).
@@ -530,6 +539,7 @@ npm run test:e2e
 - `e2e/system-theme.spec.ts`: the theme follows the system light or dark mode, and picking a theme sets the current mode's
 - `e2e/recent-changes.spec.ts`: recently changed pages are listed newest first and follow edits and deletions
 - `e2e/image-zoom.spec.ts`: a click or Enter enlarges an image or a diagram (sharp, in the theme's colours, above everything else), keys, pinch and dragging zoom and pan, Esc and the close button put focus back, and an image inside a link follows the link
+- `e2e/update-notice.spec.ts`: against a local stand-in for GitHub, nothing is asked until the setting is turned on; then a newer release is announced with only a fixed User-Agent sent, **Download** opens the release page, and turning the setting off hides the notice and stops the check; offline, nothing shows
 - `e2e/cli.spec.ts`: the packaged macOS app carries the `lectern` script, which finds the app through a link and refuses paths that are not Markdown or folders (`src/main/cli.test.ts` covers the script, installing and removing the link, and the Windows `lectern.cmd`)
 - `e2e/section-pdf.spec.ts`: **File › Export Wiki as PDF** and a folder's **Export as PDF** save one PDF of the sample wiki, or of one folder, with a page per sheet and bookmarks
 

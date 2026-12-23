@@ -17,6 +17,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '0.11.0',
+    date: '2026-12-22',
+    changes: [
+      'Lectern can tell you when a new version is out, with a link to download it: turn on Help › Check for New Versions. It asks GitHub once at startup and sends nothing about you.',
+    ],
+  },
+  {
     version: '0.10.0',
     date: '2026-12-22',
     changes: [

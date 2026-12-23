@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { BookmarkItem, OpenTarget, PinnedItem, RecentItem } from '../../shared/api';
+  import type { BookmarkItem, OpenTarget, PinnedItem, RecentItem, UpdateInfo } from '../../shared/api';
   import { displayFolder } from '../doc';
   import ReleaseNotes from './ReleaseNotes.svelte';
 
@@ -12,6 +12,8 @@
     version: string | undefined;
     /** The newest release whose notes were dismissed. */
     releaseNotesSeen: string | null;
+    /** A newer version, from the new-version check. */
+    update: UpdateInfo | null;
     shortcut: (mac: string, other: string) => string;
     onOpenFile: () => void;
     onOpenFolder: () => void;
@@ -25,6 +27,7 @@
     homeDir,
     version,
     releaseNotesSeen,
+    update,
     shortcut,
     onOpenFile,
     onOpenFolder,
@@ -143,6 +146,12 @@
 
 <main class="scroll" aria-label="Start">
   <div class="start">
+    {#if update}
+      <p class="update-notice" role="status">
+        Version {update.version} is available.
+        <button class="link-btn" onclick={() => window.lectern.openUpdate()}>Download</button>
+      </p>
+    {/if}
     <ReleaseNotes seen={releaseNotesSeen} {version} />
     <h1>Open a file or folder</h1>
     <p class="sub">Drop a Markdown file or a docs folder anywhere in this window.</p>

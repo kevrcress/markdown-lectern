@@ -9,6 +9,7 @@ import {
   type PersistedState,
   type Settings,
   type ThemeEntry,
+  type UpdateInfo,
   type WikiRecent,
   type WikiSnapshot,
   type Unsubscribe,
@@ -86,6 +87,9 @@ const api: LecternApi = {
   onThemes: (cb) => subscribe<ThemeEntry[]>(IPC.themes, cb),
   systemDark: () => ipcRenderer.invoke(IPC.getSystemDark),
   onSystemDark: (cb) => subscribe<boolean>(IPC.systemDark, cb),
+  getUpdate: () => ipcRenderer.invoke(IPC.getUpdate),
+  onUpdate: (cb) => subscribe<UpdateInfo | null>(IPC.update, cb),
+  openUpdate: () => ipcRenderer.send(IPC.openUpdate),
   openThemesFolder: () => ipcRenderer.invoke(IPC.openThemesFolder),
 
   contextMenu: (items, x, y) => ipcRenderer.invoke(IPC.contextMenu, items, x, y),
