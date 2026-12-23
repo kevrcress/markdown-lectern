@@ -1,0 +1,166 @@
+# Builds signed installers for a version tag and attaches them to a draft GitHub release.
+# Run it by hand: Actions › Release › Run workflow, with the tag (v<x.y.z>; the Version workflow tags each
+# version merged to main). It never runs on pull requests, so code from a fork never sees the signing secrets.
+# The secrets live in the "release" environment; see README > Code signing > Releasing.
+#
+# Each platform builds with `npm run make:release`, which refuses to build without its signing credentials
+# and verifies every signature before anything is uploaded. The release stays a draft until you publish it;
+# the app's new-version check ignores drafts.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Version tag to release, for example v0.11.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  macos:
+    name: macOS (signed and notarized)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    environment: release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+
+      - name: Check the tag matches the app version
+        env:
+          TAG: ${{ inputs.tag }}
+        run: test "v$(node -p "require('./package.json').version")" = "$TAG"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # The Developer ID Application certificate goes into a throwaway keychain that only this job uses.
+      - name: Import the Developer ID certificate
+        env:
+          MAC_CERTIFICATE_P12: ${{ secrets.MAC_CERTIFICATE_P12 }}
+          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          keychain_password="$(openssl rand -base64 24)"
+          printf '%s' "$MAC_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$MAC_CERTIFICATE_PASSWORD" -f pkcs12 -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/certificate.p12"
+
+      - name: Build, sign, notarize and verify
+        env:
+          APPLE_SIGN_IDENTITY: ${{ secrets.APPLE_SIGN_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: npm run make:release
+
+      - name: Remove the keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/release.keychain-db" || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: |
+            out/make/dmg/**/*.dmg
+            out/make/zip/darwin/**/*.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  # Windows signing waits on a decision (README > Code signing > Releasing). Until the repository variable
+  # WINDOWS_SIGNING is set, this job is skipped and the release has macOS files only. "pfx" uses the
+  # certificate-file path forge.config.mts supports today.
+  windows:
+    name: Windows (signed)
+    if: vars.WINDOWS_SIGNING == 'pfx'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    environment: release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+
+      - name: Check the tag matches the app version
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: test "v$(node -p "require('./package.json').version")" = "$TAG"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Write the certificate file
+        shell: bash
+        env:
+          WINDOWS_CERTIFICATE_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
+        run: printf '%s' "$WINDOWS_CERTIFICATE_PFX" | base64 --decode > "$RUNNER_TEMP/certificate.pfx"
+
+      - name: Build, sign and verify
+        shell: bash
+        env:
+          WINDOWS_CERTIFICATE_FILE: ${{ runner.temp }}\certificate.pfx
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: npm run make:release
+
+      - name: Remove the certificate file
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/certificate.pfx"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: out/make/squirrel.windows/x64/*
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    name: Draft the GitHub release
+    needs: [macos, windows]
+    # Runs when macOS succeeded and Windows succeeded or was skipped (not configured yet).
+    if: ${{ !cancelled() && needs.macos.result == 'success' && (needs.windows.result == 'success' || needs.windows.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          # File names contain spaces ("Markdown Lectern.dmg"), so they go through an array.
+          mapfile -t files < <(find dist -type f)
+          printf '%s\n' "${files[@]}"
+          gh release create "$TAG" --draft --verify-tag --title "Markdown Lectern ${TAG#v}" \
+            --notes "Signed installers for ${TAG#v}. See What's new in the app for the changes." \
+            "${files[@]}"

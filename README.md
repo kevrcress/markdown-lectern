@@ -302,9 +302,28 @@ APPLE_TEAM_ID="TEAMID1234" \
 npm run make:release
 ```
 
-Publish only builds from `npm run make:release`. It refuses to build when any of this platform's signing variables is missing, then verifies what it built, including the app inside every DMG and ZIP it will hand you (`codesign --verify --deep --strict` and Gatekeeper's `spctl --assess` on macOS, Authenticode status on Windows), and fails if any check does not pass. A future CI publish job must run `make:release`, never `make`. `npm run make` stays available for unsigned local builds.
+Publish only builds from `npm run make:release`. It refuses to build when any of this platform's signing variables is missing, then verifies what it built, including the app inside every DMG and ZIP it will hand you (`codesign --verify --deep --strict` and Gatekeeper's `spctl --assess` on macOS, Authenticode status on Windows), and fails if any check does not pass. The Release workflow (below) runs `make:release`, never `make`. `npm run make` stays available for unsigned local builds.
 
 Keep these values in your shell or CI secrets, never in the repository. The entitlements file requests only `com.apple.security.cs.allow-jit`, which Electron's JavaScript engine needs under the hardened runtime.
+
+### Releasing
+
+The **Release** workflow (`.github/workflows/release.yml`) builds signed installers for a version tag with `npm run make:release` and attaches them to a **draft** GitHub release. Run it from **Actions › Release › Run workflow** with the tag, such as `v0.11.0` (the Version workflow tags every version merged to `main`). It never runs on pull requests. Review the draft, then publish it; the app's new-version check ignores drafts.
+
+Its secrets belong in a GitHub environment named `release` (**Settings › Environments**), where you can also require your approval before each run:
+
+| Secret                        | What it is                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------------ |
+| `MAC_CERTIFICATE_P12`         | The Developer ID Application certificate and its private key, as base64 `.p12` |
+| `MAC_CERTIFICATE_PASSWORD`    | The password of that `.p12`                                                    |
+| `APPLE_SIGN_IDENTITY`         | The identity name, e.g. `Developer ID Application: Your Name (TEAMID1234)`     |
+| `APPLE_ID`                    | The Apple ID used for notarization                                             |
+| `APPLE_APP_SPECIFIC_PASSWORD` | An app-specific password for that Apple ID                                     |
+| `APPLE_TEAM_ID`               | The 10-character team ID                                                       |
+
+Windows signing is not decided yet, so the Windows job is skipped and a release has macOS files only. Certificate files (`.pfx`) for code signing are no longer sold: since 2023 the keys must live in hardware or a cloud service. The likely routes are a cloud signing service such as Azure Artifact Signing, or SignPath Foundation's free signing for open-source projects, which signs on its own servers. Either needs a change to the Windows signing in `forge.config.mts` and to this job. For a certificate you already hold as a `.pfx`, set the repository variable `WINDOWS_SIGNING` to `pfx` and add the secrets `WINDOWS_CERTIFICATE_PFX` (base64) and `WINDOWS_CERTIFICATE_PASSWORD`.
+
+The macOS build runs on GitHub's Apple silicon runners, so it is for Apple silicon Macs only.
 
 Until the app is signed, macOS blocks the first launch: open **System Settings › Privacy & Security** and click **Open Anyway** next to the message about Markdown Lectern. Windows SmartScreen shows "Windows protected your PC": click **More info › Run anyway**.
 
