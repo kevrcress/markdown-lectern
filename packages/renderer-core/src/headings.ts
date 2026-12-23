@@ -30,7 +30,7 @@ export function extractOutline(markdown: string): DocumentOutline {
       parts.push(
         (t.children ?? [])
           .map((c) =>
-            c.type === 'text' || c.type === 'code_inline'
+            c.type === 'text' || c.type === 'code_inline' || c.type === 'math_inline'
               ? c.content
               : c.type === 'softbreak' || c.type === 'hardbreak'
                 ? ' '
@@ -38,7 +38,7 @@ export function extractOutline(markdown: string): DocumentOutline {
           )
           .join(''),
       );
-    } else if (t.type === 'fence' || t.type === 'code_block') {
+    } else if (t.type === 'fence' || t.type === 'code_block' || t.type === 'math_block') {
       parts.push(t.content);
     }
   }

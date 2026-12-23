@@ -13,7 +13,7 @@ export function escapeHtml(s: string): string {
 /** Plain text of inline child tokens, as headings and anchors see it. */
 export function tokensText(children: readonly Token[]): string {
   return children
-    .filter((t) => t.type === 'text' || t.type === 'code_inline')
+    .filter((t) => t.type === 'text' || t.type === 'code_inline' || t.type === 'math_inline')
     .map((t) => t.content)
     .join('');
 }

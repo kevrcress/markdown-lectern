@@ -17,6 +17,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '0.6.0',
+    date: '2026-12-22',
+    changes: ['Math formulas written as $…$ or $$…$$ now show as math, on screen, in print and in PDFs.'],
+  },
+  {
     version: '0.5.0',
     date: '2026-12-22',
     changes: [
