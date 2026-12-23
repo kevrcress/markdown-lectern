@@ -123,7 +123,7 @@ Choose **File › Open Folder…** (⇧⌘O / Ctrl+Shift+O), or drag a folder on
 - Links to websites open in your browser. Links to anything else (scripts, local programs) do nothing.
 - A link with a wavy underline points to a page that does not exist. Click it to see where it points, and to search for similar pages.
 - **Next / previous heading** (⌥↓ ⌥↑ / Alt+↓ Alt+↑) steps through the document. **Back to top** appears on long documents.
-- **Bookmarks** (⌘D / Ctrl+D, or the bookmark button in the top bar) keep pages you come back to. They are listed on the start screen, grouped under the wiki or folder they belong to, and an open wiki shows its own bookmarks at the top of the sidebar, above the page tree. Opening a bookmark from the start screen opens its wiki at that page.
+- **Bookmarks** (⌘D / Ctrl+D, or the bookmark button in the top bar) keep pages you come back to. They are listed on the start screen, grouped under the wiki or folder they belong to, and an open wiki shows its own bookmarks at the top of the sidebar, above the page tree. Opening a bookmark from the start screen opens its wiki at that page. To bookmark one section, right-click its heading, on the page or in the sidebar, and choose **Bookmark This Section**, or press ⇧⌘D / Ctrl+Shift+D for the section you are reading. It is listed as “Page › Heading” and opens the page there; if the heading has been renamed or removed, the page opens at the top and says so.
 
 ### Enlarge an image or diagram
 
@@ -528,6 +528,7 @@ A link written as `[[1]](https://…)` stays an ordinary link whose text is `[1]
 | Focus mode                         | ⌘.           | Ctrl+.                    |
 | Open in editor                     | ⌘E           | Ctrl+E                    |
 | Bookmark page (or remove bookmark) | ⌘D           | Ctrl+D                    |
+| Bookmark section (or remove it)    | ⇧⌘D          | Ctrl+Shift+D              |
 | Link map                           | ⇧⌘M          | Ctrl+Shift+M              |
 | Wiki health                        | ⇧⌘H          | Ctrl+Shift+H              |
 | Split view (two pages)             | ⇧⌘\          | Ctrl+Shift+\              |
@@ -609,6 +610,7 @@ npm run test:e2e
 - `e2e/split-view.spec.ts`: a link, a sidebar page or **Split View** opens a second page beside the first, with its own history, scroll position and live reload; find, the sidebar, F6, **Close Tab** and printing act on the side being read; the divider resizes, and the split comes back after a restart
 - `e2e/link-preview.spec.ts`: hovering or tabbing to a link shows the start of its page or section, a footnote's text, a website's address or that the page is missing, with nothing in the card that loads or can be clicked; Esc, scrolling and following the link close it
 - `e2e/wiki-health.spec.ts`: the report lists a broken link, a missing image and an orphan, opens the page at the problem, sorts pages by last change, marks old ones and follows edits; the link map marks the same pages
+- `e2e/section-bookmark.spec.ts`: a heading is bookmarked from the page, the sidebar or the menu, opens the page there (also after a restart), and says so when the heading is gone
 - `e2e/image-zoom.spec.ts`: a click or Enter enlarges an image or a diagram (sharp, in the theme's colours, above everything else), keys, pinch and dragging zoom and pan, Esc and the close button put focus back, and an image inside a link follows the link
 - `e2e/update-notice.spec.ts`: against a local stand-in for GitHub, nothing is asked until the setting is turned on; then a newer release is announced with only a fixed User-Agent sent, **Download** opens the release page, and turning the setting off hides the notice and stops the check; offline, nothing shows
 - `e2e/cli.spec.ts`: the packaged macOS app carries the `lectern` script, which finds the app through a link and refuses paths that are not Markdown or folders (`src/main/cli.test.ts` covers the script, installing and removing the link, and the Windows `lectern.cmd`)

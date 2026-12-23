@@ -17,6 +17,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '0.16.0',
+    date: '2026-12-23',
+    changes: [
+      'Bookmark one section of a page: right-click its heading, on the page or in the sidebar, and choose Bookmark This Section. The bookmark opens the page at that heading.',
+      'A link to a heading opened in a new tab now shows that heading, not the top of the page.',
+    ],
+  },
+  {
     version: '0.15.0',
     date: '2026-12-23',
     changes: [

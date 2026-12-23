@@ -145,6 +145,7 @@ export function buildMenu(
       submenu: [
         cmd('Quick Open…', 'quick-open', 'CmdOrCtrl+K'),
         cmd('Bookmark Page', 'toggle-bookmark', 'CmdOrCtrl+D'),
+        cmd('Bookmark Section', 'toggle-bookmark-section', 'CmdOrCtrl+Shift+D'),
         { type: 'separator' },
         cmd('Back', 'back', mac ? 'Cmd+[' : 'Alt+Left'),
         cmd('Forward', 'forward', mac ? 'Cmd+]' : 'Alt+Right'),

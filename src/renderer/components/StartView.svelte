@@ -17,7 +17,7 @@
     shortcut: (mac: string, other: string) => string;
     onOpenFile: () => void;
     onOpenFolder: () => void;
-    onOpen: (target: OpenTarget) => void;
+    onOpen: (target: OpenTarget, headingId?: string) => void;
   }
 
   let {
@@ -205,25 +205,27 @@
         <h2 id="bookmarks-h">Bookmarks</h2>
         {#if bookmarks.length === 0}
           <p class="start-empty">
-            Bookmark a page with the bookmark button or {shortcut('⌘D', 'Ctrl+D')} to keep it here.
+            Bookmark a page with the bookmark button or {shortcut('⌘D', 'Ctrl+D')} to keep it here, or right-click a heading
+            to bookmark its section.
           </p>
         {/if}
         {#each bookmarkGroups as group (group.key)}
           <div class="bookmark-group" role="group" aria-label={group.title}>
             <div class="bookmark-group-h" title={group.where}>{@render folderIcon()}<span>{group.title}</span></div>
-            {#each group.items as { mark, sub } (mark.path)}
+            {#each group.items as { mark, sub } (`${mark.path}#${mark.heading?.id ?? ''}`)}
+              {@const label = (mark.title || name(mark.path)) + (mark.heading ? ` › ${mark.heading.text}` : '')}
               <div class="item-row">
-                <button class="item" onclick={() => onOpen({ path: mark.path, kind: 'file' })}>
+                <button class="item" onclick={() => onOpen({ path: mark.path, kind: 'file' }, mark.heading?.id)}>
                   {@render fileIcon()}
                   <span class="t">
-                    <b>{mark.title || name(mark.path)}</b>{#if sub}<span>{sub}</span>{/if}
+                    <b>{label}</b>{#if sub}<span>{sub}</span>{/if}
                   </span>
                 </button>
                 <button
                   class="ibtn item-act"
-                  aria-label="Remove bookmark {mark.title || name(mark.path)}"
+                  aria-label="Remove bookmark {label}"
                   title="Remove bookmark"
-                  onclick={() => window.lectern.unbookmark(mark.path)}
+                  onclick={() => window.lectern.unbookmark(mark.path, mark.heading?.id)}
                 >
                   {@render bookmarkIcon()}
                 </button>

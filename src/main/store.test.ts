@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseBookmark, parseVersion } from './store';
+import { parseBookmark, parseVersion, sameBookmark } from './store';
 
 describe('bookmarks', () => {
   it('keeps a wiki page inside its wiki, and single files', () => {
@@ -20,6 +20,20 @@ describe('bookmarks', () => {
     expect(parseBookmark({ path: 42, wikiRoot: null })).toBeNull();
     expect(parseBookmark({ path: '/a.md', wikiRoot: 7 })).toBeNull();
     expect(parseBookmark(null)).toBeNull();
+  });
+
+  it('remembers a section, and tells it from the page', () => {
+    const page = { path: '/a.md', title: 'a', wikiRoot: null, folderTitle: '' };
+    const section = parseBookmark({ ...page, heading: { id: 'setup', text: 'Setup', extra: 1 } });
+    expect(section).toEqual({ ...page, heading: { id: 'setup', text: 'Setup' } });
+    // Without a usable heading it is the page's bookmark, as written by older versions.
+    for (const heading of [undefined, null, 'setup', { id: 7 }, { id: '' }]) {
+      expect(parseBookmark({ ...page, heading })).toEqual(page);
+    }
+    if (!section) return;
+    expect(sameBookmark(section, page)).toBe(false);
+    expect(sameBookmark(section, { ...page, heading: { id: 'setup', text: 'Set up' } })).toBe(true);
+    expect(sameBookmark(section, { ...page, heading: { id: 'use', text: 'Use' } })).toBe(false);
   });
 
   it('clips long titles', () => {
