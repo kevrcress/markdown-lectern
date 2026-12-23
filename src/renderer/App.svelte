@@ -2,7 +2,15 @@
   import { readerClasses, type ReaderPrefs, type TokenName } from '@lectern/renderer-core/themes';
   import { onMount, tick } from 'svelte';
   import { MARKDOWN_FILE } from '../shared/api';
-  import type { ContextMenuItem, MenuCommand, OpenTarget, SearchResult, ThemeEntry, UpdateInfo } from '../shared/api';
+  import type {
+    BookmarkHeading,
+    ContextMenuItem,
+    MenuCommand,
+    OpenTarget,
+    SearchResult,
+    ThemeEntry,
+    UpdateInfo,
+  } from '../shared/api';
   import DocView from './components/DocView.svelte';
   import FindBar from './components/FindBar.svelte';
   import LinkMap from './components/LinkMap.svelte';
@@ -230,31 +238,33 @@
   }
 
   /** Open a start-screen item. Main re-grants it because it is on the recent or pinned list. */
-  async function openTarget(target: OpenTarget): Promise<void> {
+  async function openTarget(target: OpenTarget, headingId?: string): Promise<void> {
     const accepted = await window.lectern.openKnown(target.path);
     if (accepted.length === 0) {
       showToast(`“${target.path.split('/').pop() ?? target.path}” is no longer there.`, 'Remove', () => {
         window.lectern.unpin(target.path);
         window.lectern.forgetRecent(target.path);
-        window.lectern.unbookmark(target.path);
+        for (const b of ui.persisted.bookmarks) {
+          if (b.path === target.path) window.lectern.unbookmark(b.path, b.heading?.id);
+        }
       });
       return;
     }
-    await tabs.open(accepted);
+    await tabs.open(accepted, { anchor: headingId ?? null });
   }
 
-  const bookmarked = $derived(Boolean(active?.path && ui.persisted.bookmarks.some((b) => b.path === active.path)));
+  const isBookmarked = (path: string, headingId?: string): boolean =>
+    ui.persisted.bookmarks.some((b) => b.path === path && b.heading?.id === headingId);
+  const bookmarked = $derived(Boolean(active?.path && isBookmarked(active.path)));
 
   /** This wiki's bookmarks for the sidebar, titled as the tree titles them now. */
   const wikiBookmarks = $derived(
     activeWiki
       ? ui.persisted.bookmarks
           .filter((b) => b.wikiRoot === activeWiki.root && activeWiki.index.rel(b.path) !== null)
-          .map((b) => ({ path: b.path, title: wikis.pageTitle(activeWiki, b.path) }))
+          .map((b) => ({ ...b, title: wikis.pageTitle(activeWiki, b.path) }))
       : [],
   );
-
-  const isBookmarked = (path: string): boolean => ui.persisted.bookmarks.some((b) => b.path === path);
 
   /** Bookmark the active page, or remove its bookmark. */
   function toggleBookmark(): void {
@@ -263,10 +273,31 @@
     toggleBookmarkFor(tab.path, tab.wikiRoot);
   }
 
-  /** Bookmark a page (of the wiki at `wikiRoot`, or a single file), or remove its bookmark. */
-  function toggleBookmarkFor(path: string, wikiRoot: string | null): void {
-    if (isBookmarked(path)) {
-      window.lectern.unbookmark(path);
+  /** Bookmark the section being read, or remove its bookmark. */
+  function toggleSectionBookmark(): void {
+    const tab = tabs.active;
+    const heading = outline[scrolled[reading].activeHeading];
+    if (!tab?.path || !tab.doc || !heading) showToast('There is no section heading here to bookmark.');
+    else toggleBookmarkFor(tab.path, tab.wikiRoot, heading);
+  }
+
+  /** The right-click menu for a heading, on the page or in the sidebar. */
+  async function showHeadingMenu(tab: Tab | undefined, heading: BookmarkHeading, event: MouseEvent): Promise<void> {
+    const path = tab?.path;
+    if (!tab || !path) return;
+    const marked = isBookmarked(path, heading.id);
+    const items: ContextMenuItem[] = [
+      { id: 'bookmark', label: marked ? 'Remove Section Bookmark' : 'Bookmark This Section', enabled: !tab.gone },
+    ];
+    const wikiRoot = tab.wikiRoot;
+    const choice = await window.lectern.contextMenu(items, event.clientX, event.clientY);
+    if (choice === 'bookmark') toggleBookmarkFor(path, wikiRoot, heading);
+  }
+
+  /** Bookmark a page (of the wiki at `wikiRoot`, or a single file) or a section of it, or remove its bookmark. */
+  function toggleBookmarkFor(path: string, wikiRoot: string | null, heading?: BookmarkHeading): void {
+    if (isBookmarked(path, heading?.id)) {
+      window.lectern.unbookmark(path, heading?.id);
       showToast('Bookmark removed.');
       return;
     }
@@ -277,12 +308,10 @@
       title: view ? wikis.pageTitle(view, path) : (path.split('/').pop() ?? path),
       wikiRoot: view?.root ?? null,
       folderTitle: view?.title ?? dir.slice(dir.lastIndexOf('/') + 1),
+      ...(heading ? { heading: { id: heading.id, text: heading.text } } : {}),
     });
-    showToast(
-      view
-        ? 'Bookmarked. It is on the start screen and in this folder’s sidebar.'
-        : 'Bookmarked. It is on the start screen.',
-    );
+    const what = heading ? 'Section bookmarked.' : 'Bookmarked.';
+    showToast(`${what} It is on the start screen${view ? ' and in this folder’s sidebar' : ''}.`);
   }
 
   /** "Copy Path" uses the platform's separators, so it pastes into a terminal or Explorer as is. */
@@ -302,17 +331,19 @@
     readonly wikiRoot: string | null;
     /** Set when the menu is for a tab rather than a row in the sidebar. */
     readonly tab?: Tab;
+    /** Set for a section's bookmark in the sidebar. */
+    readonly heading?: BookmarkHeading;
   }
 
   /** The right-click menu for a tab, or a page or folder in the sidebar. */
   async function showPathMenu(event: MouseEvent, target: PathMenuTarget): Promise<void> {
-    const { path, tab } = target;
+    const { path, tab, heading } = target;
     const items: ContextMenuItem[] = [];
     if (path) {
       if (!tab && target.kind === 'file') items.push({ id: 'open-new-tab', label: 'Open in New Tab' });
       if (target.kind === 'file') items.push({ id: 'open-side', label: 'Open to the Side' }, { separator: true });
       if (target.kind === 'file') {
-        const marked = isBookmarked(path);
+        const marked = isBookmarked(path, heading?.id);
         const loaded = !tab || (tab.doc !== null && !tab.gone);
         items.push(
           { id: 'bookmark', label: marked ? 'Remove Bookmark' : 'Bookmark Page', enabled: marked || loaded },
@@ -351,13 +382,13 @@
     const choice = await window.lectern.contextMenu(items, event.clientX, event.clientY);
     switch (choice) {
       case 'open-new-tab':
-        if (path) void tabs.open([{ path, kind: 'file' }], { background: true });
+        if (path) void tabs.open([{ path, kind: 'file' }], { background: true, anchor: heading?.id ?? null });
         break;
       case 'open-side':
-        if (path) void tabs.openBeside(path);
+        if (path) void tabs.openBeside(path, heading?.id ?? null);
         break;
       case 'bookmark':
-        if (path) toggleBookmarkFor(path, target.wikiRoot);
+        if (path) toggleBookmarkFor(path, target.wikiRoot, heading);
         break;
       case 'copy-path':
         if (path) {
@@ -564,7 +595,8 @@
   /** Show a page in place, in a background tab, or beside the one being read. */
   function openPage(path: string, where: Where, anchor: PageAnchor | null = null, from = tabs.active): void {
     if (where === 'side') void tabs.openBeside(path, anchor);
-    else if (where === 'tab' || !from) void tabs.open([{ path, kind: 'file' }], { background: where === 'tab' });
+    else if (where === 'tab' || !from)
+      void tabs.open([{ path, kind: 'file' }], { background: where === 'tab', anchor });
     else void tabs.navigate(from, path, anchor);
   }
 
@@ -711,6 +743,9 @@
         break;
       case 'toggle-bookmark':
         toggleBookmark();
+        break;
+      case 'toggle-bookmark-section':
+        toggleSectionBookmark();
         break;
       case 'open-folder':
         void openFolder();
@@ -872,6 +907,7 @@
       onAttachment={(target) => void openAttachment(target)}
       onOpenPage={(path, where) => openPage(path, where, null, tab)}
       onLinkMenu={(target, anchor, event) => void showLinkMenu(tab, target, anchor, event)}
+      onHeadingMenu={(heading, event) => void showHeadingMenu(tab, heading, event)}
       onLoadImages={loadImages}
       onSearch={(q) => openQuick(q)}
       bind:activeHeading={scrolled[key].activeHeading}
@@ -922,7 +958,9 @@
       onLinkMap={() => toggleOverview('map')}
       onHealth={() => toggleOverview('health')}
       bookmarks={wikiBookmarks}
-      onPathMenu={(path, kind, event) => void showPathMenu(event, { path, kind, wikiRoot: activeWiki?.root ?? null })}
+      onPathMenu={(path, kind, event, heading) =>
+        void showPathMenu(event, { path, kind, wikiRoot: activeWiki?.root ?? null, ...(heading ? { heading } : {}) })}
+      onHeadingMenu={(heading, event) => void showHeadingMenu(active, heading, event)}
     />
   {/if}
 
@@ -991,7 +1029,7 @@
           {shortcut}
           onOpenFile={() => void openFile()}
           onOpenFolder={() => void openFolder()}
-          onOpen={(t) => void openTarget(t)}
+          onOpen={(t, headingId) => void openTarget(t, headingId)}
         />
       {/if}
       {#if ui.overlay === 'theme' && theme && reader}

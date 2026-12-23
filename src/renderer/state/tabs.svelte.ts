@@ -32,6 +32,12 @@ export interface Spot {
 /** Where on a page to go: a heading's id, or a spot. */
 export type PageAnchor = string | Spot;
 
+export interface OpenOptions {
+  readonly background?: boolean;
+  /** Where on the page to go. */
+  readonly anchor?: PageAnchor | null;
+}
+
 export interface HistoryEntry {
   readonly path: string;
   readonly anchor: PageAnchor | null;
@@ -53,6 +59,8 @@ export interface Tab {
   scrollTop: number;
   /** Where the reader was when last noted, for bringing the tab back later. */
   place: ScrollAnchor | null;
+  /** Opened in the background at this place, to go to when the tab is first shown. */
+  arriveAt: PageAnchor | null;
   /** Brought back but not loaded yet: it loads the first time it is shown. Holds its title until then. */
   asleep: { readonly title: string } | null;
   /** Split view: a second page beside this one. It is a tab of its own in all but the tab bar, and never split. */
@@ -101,6 +109,7 @@ function newTab(): Tab {
     forward: [],
     scrollTop: 0,
     place: null,
+    arriveAt: null,
     asleep: null,
     side: null,
     sideFocused: false,
@@ -252,25 +261,25 @@ class TabStore {
     }
     if (!tab.asleep) return;
     if (wikiRoot !== null && !view) tab.error = `${wikiRoot}: that folder could not be opened.`;
-    else await this.load(tab, path, null, view?.root ?? null, tab.place);
+    else await this.load(tab, path, tab.arriveAt, view?.root ?? null, tab.place);
   }
 
   /** Open files and folders. A file inside an open wiki opens as a page of that wiki. */
-  async open(targets: readonly OpenTarget[], opts: { background?: boolean } = {}): Promise<void> {
+  async open(targets: readonly OpenTarget[], opts: OpenOptions = {}): Promise<void> {
     for (const t of targets) {
       if (t.kind === 'folder') await this.openFolder(t.path, opts, t.page);
       else await this.openFile(t.path, opts);
     }
   }
 
-  private async openFolder(root: string, opts: { background?: boolean }, page?: string): Promise<void> {
+  private async openFolder(root: string, opts: OpenOptions, page?: string): Promise<void> {
     // A specific page (a bookmark, a dragged-out tab): go to the tab already showing it, else open it.
     // Without one, go to any tab already showing this wiki.
     const existing = page
       ? this.panes.find((t) => samePath(t.path, page))
       : this.panes.find((t) => t.wikiRoot !== null && samePath(t.wikiRoot, root));
     if (existing) {
-      if (!opts.background) await this.goTo(existing);
+      await this.goToExisting(existing, opts);
       return;
     }
     const wasOpen = wikis.get(root) !== undefined;
@@ -291,17 +300,28 @@ class TabStore {
       return;
     }
     const tab = this.targetTab(opts.background);
-    await this.load(tab, first, null, view.root);
+    await this.load(tab, first, missing ? null : (opts.anchor ?? null), view.root);
   }
 
-  private async openFile(path: string, opts: { background?: boolean }): Promise<void> {
+  private async openFile(path: string, opts: OpenOptions): Promise<void> {
     const existing = this.panes.find((t) => samePath(t.path, path));
     if (existing) {
-      if (!opts.background) await this.goTo(existing);
+      await this.goToExisting(existing, opts);
       return;
     }
     const view = wikis.containing(path);
-    await this.load(this.targetTab(opts.background), path, null, view?.root ?? null);
+    await this.load(this.targetTab(opts.background), path, opts.anchor ?? null, view?.root ?? null);
+  }
+
+  /** A page asked for is already open: go to it, or for a background tab, have it ready at the place asked for. */
+  private async goToExisting(pane: Tab, opts: OpenOptions): Promise<void> {
+    const anchor = opts.anchor ?? null;
+    if (opts.background) {
+      if (anchor && !this.viewOf(pane)) pane.arriveAt = anchor;
+      return;
+    }
+    await this.goTo(pane);
+    if (anchor && pane.path) await this.navigate(pane, pane.path, anchor);
   }
 
   /** Go to the tab that holds `pane`, and to that half of it. */
@@ -341,7 +361,13 @@ class TabStore {
   private async show(): Promise<void> {
     const shown = this.shown;
     await tick();
-    for (const t of shown) if (!t.asleep) this.viewOf(t)?.afterRender({ scrollTop: t.scrollTop });
+    for (const t of shown) {
+      if (t.asleep) continue;
+      const anchor = t.arriveAt;
+      t.arriveAt = null;
+      this.viewOf(t)?.afterRender(anchor ? { anchor } : { scrollTop: t.scrollTop });
+      this.noteMissingAnchor(t, anchor);
+    }
     for (const t of shown) await this.wake(t);
   }
 
@@ -499,7 +525,9 @@ class TabStore {
 
   private noteMissingAnchor(tab: Tab, anchor: PageAnchor | null): void {
     if (typeof anchor === 'string' && anchor && tab.doc && !tab.doc.result.toc.some((h) => h.id === anchor)) {
-      showToast(`The heading “${anchor}” is not on this page. Showing the top of the page.`);
+      // A bookmark knows the heading's words; a link only its id.
+      const mark = ui.persisted.bookmarks.find((b) => samePath(b.path, tab.path) && b.heading?.id === anchor);
+      showToast(`The heading “${mark?.heading?.text || anchor}” is not on this page. Showing the top of the page.`);
     }
   }
 
@@ -567,6 +595,7 @@ class TabStore {
     tab.wikiRoot = wikiRoot;
     tab.asleep = null;
     tab.place = restore;
+    tab.arriveAt = null;
     tab.error = null;
     tab.gone = false;
     tab.doc = { path: filePath, text: read.file.text, result, folder, allowRemote: remote };
@@ -583,6 +612,7 @@ class TabStore {
       this.noteMissingAnchor(tab, anchor);
     } else {
       tab.scrollTop = 0;
+      tab.arriveAt = anchor;
     }
     return true;
   }

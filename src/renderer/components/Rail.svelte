@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { TocEntry } from '@lectern/renderer-core';
+  import type { BookmarkHeading } from '../../shared/api';
   import { handleDocClick, whereTo, type Where } from '../links';
   import { wikis } from '../state/wikis.svelte';
   import { timeAgo } from '../time';
@@ -17,7 +18,7 @@
     shortcut: (mac: string, other: string) => string;
     onGo: (index: number) => void;
     onJump: () => void;
-    onOpenPage: (absPath: string, where: Where) => void;
+    onOpenPage: (absPath: string, where: Where, anchor?: string | null) => void;
     /** A sidebar link to a local file that is not a page. */
     onAttachment: (target: string) => void;
     onToggleNode: (id: string) => void;
@@ -25,10 +26,12 @@
     onTogglePin: () => void;
     onLinkMap: () => void;
     onHealth: () => void;
-    /** This wiki's bookmarked pages, with their current titles. */
-    bookmarks: readonly { path: string; title: string }[];
+    /** This wiki's bookmarked pages and sections, with the pages' current titles. */
+    bookmarks: readonly { path: string; title: string; heading?: BookmarkHeading }[];
     /** Right-click on a page or folder in the tree or the bookmarks list. */
-    onPathMenu: (absPath: string, kind: 'file' | 'folder', event: MouseEvent) => void;
+    onPathMenu: (absPath: string, kind: 'file' | 'folder', event: MouseEvent, heading?: BookmarkHeading) => void;
+    /** Right-click on a heading of the page being read. */
+    onHeadingMenu: (heading: TocEntry, event: MouseEvent) => void;
   }
 
   let {
@@ -50,6 +53,7 @@
     onHealth,
     bookmarks,
     onPathMenu,
+    onHeadingMenu,
   }: Props = $props();
 
   let tree: HTMLElement | undefined = $state();
@@ -191,14 +195,15 @@
   {#if wiki && bookmarks.length > 0}
     <nav class="rail-bookmarks" aria-labelledby="rail-bookmarks-h">
       <div class="rail-label" id="rail-bookmarks-h">Bookmarked</div>
-      {#each bookmarks as b (b.path)}
+      {#each bookmarks as b (`${b.path}#${b.heading?.id ?? ''}`)}
+        {@const current = b.path === currentPath && !b.heading}
         <div
           class="row"
-          class:cur={b.path === currentPath}
+          class:cur={current}
           role="none"
           oncontextmenu={(e) => {
             e.preventDefault();
-            onPathMenu(b.path, 'file', e);
+            onPathMenu(b.path, 'file', e, b.heading);
           }}
         >
           <svg
@@ -215,10 +220,11 @@
           </svg>
           <button
             class="row-label"
-            aria-current={b.path === currentPath ? 'page' : undefined}
-            onclick={(e) => onOpenPage(b.path, whereTo(e))}
+            aria-current={current ? 'page' : undefined}
+            title={b.heading ? `${b.title} › ${b.heading.text}` : undefined}
+            onclick={(e) => onOpenPage(b.path, whereTo(e), b.heading?.id ?? null)}
           >
-            {b.title}
+            {b.heading ? `${b.title} › ${b.heading.text}` : b.title}
           </button>
         </div>
       {/each}
@@ -272,6 +278,7 @@
         onToggle={onToggleNode}
         {onGo}
         {onPathMenu}
+        {onHeadingMenu}
       />
     {:else if outline.length > 0}
       <div class="outline solo">
@@ -283,6 +290,10 @@
             aria-current={i === active ? 'location' : undefined}
             title={h.text}
             onclick={() => onGo(i)}
+            oncontextmenu={(e) => {
+              e.preventDefault();
+              onHeadingMenu(h, e);
+            }}
           >
             <span class="clamp">{h.text}</span>
           </button>

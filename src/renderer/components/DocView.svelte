@@ -28,6 +28,8 @@
     onOpenPage: (path: string, where: Where) => void;
     /** Right-click on a link to another page. */
     onLinkMenu: (target: string, anchor: string | null, event: MouseEvent) => void;
+    /** Right-click on a heading. */
+    onHeadingMenu: (heading: TocEntry, event: MouseEvent) => void;
     onLoadImages: () => void;
     /** "Search for …" on the broken-link popover. */
     onSearch: (query: string) => void;
@@ -47,6 +49,7 @@
     onAttachment,
     onOpenPage,
     onLinkMenu,
+    onHeadingMenu,
     onLoadImages,
     onSearch,
     activeHeading = $bindable(0),
@@ -327,11 +330,19 @@
   }
 
   function onContextMenu(event: MouseEvent): void {
-    const link = event.target instanceof Element ? event.target.closest<HTMLElement>('a[data-link="internal"]') : null;
+    if (!(event.target instanceof Element)) return;
+    const link = event.target.closest<HTMLElement>('a[data-link="internal"]');
     const target = link?.dataset['target'];
-    if (!link || !target) return;
+    if (link && target) {
+      event.preventDefault();
+      onLinkMenu(target, link.dataset['anchor'] ?? null, event);
+      return;
+    }
+    const id = event.target.closest('h1, h2, h3, h4, h5, h6')?.id;
+    const heading = id ? tab.doc?.result.toc.find((h) => h.id === id) : undefined;
+    if (!heading) return;
     event.preventDefault();
-    onLinkMenu(target, link.dataset['anchor'] ?? null, event);
+    onHeadingMenu(heading, event);
   }
 
   /** Show a link target relative to the wiki root or the document's folder when it is inside it. */

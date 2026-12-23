@@ -15,9 +15,12 @@
     onGo: (index: number) => void;
     /** Right-click on a page (or a folder-only node) in the tree. */
     onPathMenu: (absPath: string, kind: 'file' | 'folder', event: MouseEvent) => void;
+    /** Right-click on a heading of the page being read. */
+    onHeadingMenu: (heading: TocEntry, event: MouseEvent) => void;
   }
 
-  let { view, currentRel, outline, activeHeading, onOpenPage, onToggle, onGo, onPathMenu }: Props = $props();
+  let { view, currentRel, outline, activeHeading, onOpenPage, onToggle, onGo, onPathMenu, onHeadingMenu }: Props =
+    $props();
 
   interface Row {
     readonly node: WikiNode;
@@ -155,6 +158,10 @@
             aria-current={i === activeHeading ? 'location' : undefined}
             title={h.text}
             onclick={() => onGo(i)}
+            oncontextmenu={(e) => {
+              e.preventDefault();
+              onHeadingMenu(h, e);
+            }}
           >
             <span class="clamp">{h.text}</span>
           </button>

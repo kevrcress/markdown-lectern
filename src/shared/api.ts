@@ -218,7 +218,13 @@ export interface PinnedItem {
   readonly title: string;
 }
 
-/** A bookmarked page: a page of a wiki, or a single file. */
+/** A heading as a bookmark remembers it. */
+export interface BookmarkHeading {
+  readonly id: string;
+  readonly text: string;
+}
+
+/** A bookmarked page (a page of a wiki, or a single file), or one section of it. */
 export interface BookmarkItem {
   readonly path: string;
   readonly title: string;
@@ -226,6 +232,8 @@ export interface BookmarkItem {
   readonly wikiRoot: string | null;
   /** The group heading on the start screen: the wiki's title, or the file's folder name. */
   readonly folderTitle: string;
+  /** Set when the bookmark is for a section: the page opens at this heading. */
+  readonly heading?: BookmarkHeading;
 }
 
 export type MenuCommand =
@@ -247,6 +255,7 @@ export type MenuCommand =
   | 'reload'
   | 'open-in-editor'
   | 'toggle-bookmark'
+  | 'toggle-bookmark-section'
   | 'quick-open'
   | 'focus-mode'
   | 'link-map'
@@ -351,7 +360,8 @@ export interface LecternApi {
   unpin(path: string): void;
   /** Bookmark a page that is open in this session. */
   bookmark(item: BookmarkItem): void;
-  unbookmark(path: string): void;
+  /** Remove a page's bookmark, or with `headingId` the bookmark of that section. */
+  unbookmark(path: string, headingId?: string): void;
 
   /** Copy a theme into a new user JSON theme. Returns the new theme's id. */
   duplicateTheme(id: string): Promise<string | null>;

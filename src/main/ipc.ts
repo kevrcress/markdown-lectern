@@ -218,7 +218,7 @@ export function registerIpc(): void {
     if (item.wikiRoot !== null && grantedRealPath(item.wikiRoot) === null) return;
     addBookmark(item);
   });
-  ipcMain.on(IPC.unbookmark, (_event, p: unknown) => removeBookmark(p));
+  ipcMain.on(IPC.unbookmark, (_event, p: unknown, headingId: unknown) => removeBookmark(p, headingId));
   ipcMain.handle(IPC.openKnown, async (_event, p: unknown) => {
     if (!isString(p)) return [];
     const state = getState();

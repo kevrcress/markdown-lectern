@@ -44,7 +44,24 @@ export function parseBookmark(raw: unknown): BookmarkItem | null {
   // A wiki page must lie inside its wiki.
   if (typeof root === 'string' && !raw['path'].startsWith(root.endsWith('/') ? root : `${root}/`)) return null;
   const text = (v: unknown): string => (typeof v === 'string' ? v.slice(0, 300) : '');
-  return { path: raw['path'], title: text(raw['title']), wikiRoot: root, folderTitle: text(raw['folderTitle']) };
+  const h = raw['heading'];
+  // A heading that cannot be read leaves a bookmark for the page.
+  const heading =
+    isRecord(h) && typeof h['id'] === 'string' && h['id'].length > 0 && h['id'].length <= 1000
+      ? { heading: { id: h['id'], text: text(h['text']) } }
+      : {};
+  return {
+    path: raw['path'],
+    title: text(raw['title']),
+    wikiRoot: root,
+    folderTitle: text(raw['folderTitle']),
+    ...heading,
+  };
+}
+
+/** A page and each of its sections can be bookmarked once each. */
+export function sameBookmark(a: BookmarkItem, b: BookmarkItem): boolean {
+  return a.path === b.path && a.heading?.id === b.heading?.id;
 }
 
 function file(name: string): string {
@@ -147,7 +164,7 @@ function parseState(raw: unknown): PersistedState {
   if (Array.isArray(raw['bookmarks'])) {
     for (const b of raw['bookmarks']) {
       const item = parseBookmark(b);
-      if (item && !bookmarks.some((x) => x.path === item.path)) bookmarks.push(item);
+      if (item && !bookmarks.some((x) => sameBookmark(x, item))) bookmarks.push(item);
     }
   }
   const wikiTheme: Record<string, string> = {};
@@ -269,13 +286,14 @@ export function unpin(path: unknown): void {
 
 export function addBookmark(raw: unknown): void {
   const item = parseBookmark(raw);
-  if (!item || state.bookmarks.some((b) => b.path === item.path) || state.bookmarks.length >= MAX_BOOKMARKS) return;
+  if (!item || state.bookmarks.some((b) => sameBookmark(b, item)) || state.bookmarks.length >= MAX_BOOKMARKS) return;
   updateState({ bookmarks: [...state.bookmarks, item] });
 }
 
-export function removeBookmark(path: unknown): void {
+/** Remove a page's own bookmark, or with `headingId` that of one section. */
+export function removeBookmark(path: unknown, headingId?: unknown): void {
   if (typeof path !== 'string') return;
-  updateState({ bookmarks: state.bookmarks.filter((b) => b.path !== path) });
+  updateState({ bookmarks: state.bookmarks.filter((b) => b.path !== path || b.heading?.id !== headingId) });
 }
 
 export function setWikiTheme(root: unknown, id: unknown): void {
