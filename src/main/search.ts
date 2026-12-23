@@ -1,5 +1,5 @@
 import MiniSearch from 'minisearch';
-import { extractOutline } from '@lectern/renderer-core/headings';
+import { extractOutline, type DocumentOutline } from '@lectern/renderer-core/headings';
 import { decodeAdoName, isFolderIndexName, stripMarkdownExt } from '@lectern/renderer-core/wiki';
 import type { SearchResult } from '../shared/api';
 
@@ -113,8 +113,8 @@ export class WikiSearch {
     return this.docs.size;
   }
 
-  /** Add or replace a page from its Markdown source. */
-  upsert(rel: string, markdown: string): void {
+  /** Add or replace a page from its Markdown source. Returns what was parsed, for the link index. */
+  upsert(rel: string, markdown: string): DocumentOutline {
     const outline = extractOutline(markdown);
     const named = namingPath(rel, this.readmeAsPage);
     const doc: PageDoc = {
@@ -127,6 +127,7 @@ export class WikiSearch {
     if (this.docs.has(rel)) this.mini.discard(rel);
     this.docs.set(rel, doc);
     this.mini.add(doc);
+    return outline;
   }
 
   remove(rel: string): void {

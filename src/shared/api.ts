@@ -91,6 +91,29 @@ export interface SearchResponse {
   readonly incomplete: boolean;
 }
 
+/** The pages that link to one page. */
+export interface Backlinks {
+  /** By path; each page's links in the order they appear on it. */
+  readonly pages: readonly {
+    readonly path: string;
+    /** Each link's own text and the text around it. */
+    readonly links: readonly { readonly text: string; readonly before: string; readonly after: string }[];
+  }[];
+  /** Pages are still being read, so some may be missing. */
+  readonly indexing: boolean;
+}
+
+/** A wiki's pages and the links between them. */
+export interface WikiGraph {
+  /** Absolute paths of every page, linked or not. */
+  readonly pages: readonly string[];
+  /** Pairs of indexes into `pages`: from, to. One pair however many times a page links to another. */
+  readonly links: readonly (readonly [number, number])[];
+  readonly indexing: boolean;
+  /** The wiki is larger than the scan or index budgets, so some links may be missing. */
+  readonly incomplete: boolean;
+}
+
 export interface RecentItem {
   readonly path: string;
   readonly kind: 'file' | 'folder';
@@ -191,6 +214,7 @@ export type MenuCommand =
   | 'toggle-bookmark'
   | 'quick-open'
   | 'focus-mode'
+  | 'link-map'
   | 'find'
   | 'print'
   | 'export-pdf'
@@ -262,6 +286,12 @@ export interface LecternApi {
   onWikiRecent(cb: (recent: WikiRecent) => void): Unsubscribe;
   /** Quick-open search across a wiki's pages, headings and text. */
   search(root: string, query: string): Promise<SearchResponse>;
+  /** The pages of an open wiki that link to `path`. */
+  backlinks(root: string, path: string): Promise<Backlinks>;
+  /** Every page of an open wiki and the links between them. */
+  wikiGraph(root: string): Promise<WikiGraph>;
+  /** The links of the wiki at `root` changed: ask again. */
+  onWikiLinks(cb: (root: string) => void): Unsubscribe;
   /** Remember an opened file or wiki for the start screen and quick open. */
   noteRecent(item: Omit<RecentItem, 'at'>): void;
   forgetRecent(path: string): void;
@@ -369,6 +399,9 @@ export const IPC = {
   wikiUpdate: 'lectern:wiki-update',
   wikiRecent: 'lectern:wiki-recent',
   search: 'lectern:search',
+  backlinks: 'lectern:backlinks',
+  wikiGraph: 'lectern:wiki-graph',
+  wikiLinks: 'lectern:wiki-links',
   noteRecent: 'lectern:note-recent',
   forgetRecent: 'lectern:forget-recent',
   openKnown: 'lectern:open-known',

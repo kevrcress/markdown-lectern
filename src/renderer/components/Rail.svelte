@@ -23,6 +23,7 @@
     onToggleNode: (id: string) => void;
     pinned: boolean;
     onTogglePin: () => void;
+    onLinkMap: () => void;
     /** This wiki's bookmarked pages, with their current titles. */
     bookmarks: readonly { path: string; title: string }[];
     /** Right-click on a page or folder in the tree or the bookmarks list. */
@@ -44,6 +45,7 @@
     onToggleNode,
     pinned,
     onTogglePin,
+    onLinkMap,
     bookmarks,
     onPathMenu,
   }: Props = $props();
@@ -122,7 +124,21 @@
   </button>
   {#if wiki}
     <div class="rail-label rail-label-row">
-      <span>{wiki.title}</span>
+      <span class="rail-title">{wiki.title}</span>
+      <button class="ibtn rail-pin" aria-label="Link map" title="Link map" onclick={onLinkMap}>
+        <svg
+          width="13"
+          height="13"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.4"
+          aria-hidden="true"
+        >
+          <path d="M5.4 5.2l4.4-1M5 6.6l2.4 4.2M11.2 5.4l-2 5.2" />
+          <circle cx="3.8" cy="5.4" r="1.7" /><circle cx="11.6" cy="3.8" r="1.7" /><circle cx="8.4" cy="12.2" r="1.7" />
+        </svg>
+      </button>
       <button
         class="ibtn rail-pin"
         class:on={pinned}

@@ -102,6 +102,7 @@ export function buildMenu(
       submenu: [
         cmd('Toggle Sidebar', 'toggle-sidebar', 'CmdOrCtrl+\\'),
         cmd('Focus Mode', 'focus-mode', 'CmdOrCtrl+.'),
+        cmd('Link Map', 'link-map', 'CmdOrCtrl+Shift+M'),
         cmd('Theme…', 'theme-panel', 'CmdOrCtrl+,'),
         { type: 'separator' },
         cmd('Larger Text', 'text-bigger', 'CmdOrCtrl+='),

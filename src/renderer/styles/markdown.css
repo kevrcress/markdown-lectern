@@ -460,6 +460,80 @@
   color: var(--muted);
 }
 
+/* "Linked from", under a wiki page. It is the app's, not the document's, so it uses the interface font. */
+.backlinks {
+  margin-top: 56px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.doc .backlinks h2 {
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: normal;
+  color: var(--heading);
+}
+.backlinks .count {
+  margin-left: 4px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.doc .backlinks ul {
+  margin: 0 -10px;
+  padding: 0;
+  list-style: none;
+}
+.doc .backlinks li {
+  margin: 0;
+}
+.backlinks .backlink {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  color: var(--muted);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.backlinks .backlink:hover {
+  background: var(--surface-2);
+}
+.backlinks .backlink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.backlinks .backlink > span {
+  display: block;
+}
+.backlinks .backlink-title {
+  font-weight: 600;
+  color: var(--link);
+}
+/* On the title's line, so not a block like its siblings. */
+.backlinks .backlink-where {
+  margin-left: 6px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.backlinks .backlink-text mark {
+  background: none;
+  color: var(--text);
+  font-weight: 600;
+}
+.backlinks > .btn {
+  margin-top: 8px;
+}
+
 /*
  * "Export Folder as PDF": the assembled book. It is laid out off screen and invisible (so diagrams can be
  * measured) until print.css shows it in place of the open document.

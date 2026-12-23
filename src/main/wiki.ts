@@ -3,9 +3,24 @@ import type { WebContents } from 'electron';
 import type { Dirent, Stats } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { isGitHubWikiChrome, isMarkdownFile, wikiTitle, type WikiListingEntry } from '@lectern/renderer-core/wiki';
-import { IPC, type FsEvent, type FsEventKind, type SearchResponse, type WikiSnapshot } from '../shared/api';
+import {
+  isGitHubWikiChrome,
+  isMarkdownFile,
+  WikiIndex,
+  wikiTitle,
+  type WikiListingEntry,
+} from '@lectern/renderer-core/wiki';
+import {
+  IPC,
+  type Backlinks,
+  type FsEvent,
+  type FsEventKind,
+  type SearchResponse,
+  type WikiGraph,
+  type WikiSnapshot,
+} from '../shared/api';
 import { canonical, grantedRealPath, inside } from './grants';
+import { LinkIndex } from './link-index';
 import { decodeText } from './text';
 import { WikiSearch } from './search';
 
@@ -30,6 +45,7 @@ const MAX_INDEXED_TOTAL = 64 * 1024 * 1024;
 const MAX_ORDER_BYTES = 256 * 1024;
 const MAX_ORDER_TOTAL = 4 * 1024 * 1024;
 const DEBOUNCE_MS = 150;
+const LINKS_INTERVAL_MS = 300;
 /**
  * Folders never scanned: dependencies and build output, which hold no documentation of their own but can
  * hold tens of thousands of files (.NET `bin`/`obj`, Rust/Maven `target`…), and version-control internals.
@@ -91,6 +107,8 @@ interface Wiki {
   readonly root: string;
   snapshot: WikiSnapshot;
   readonly search: WikiSearch;
+  readonly links: LinkIndex;
+  linksTimer: NodeJS.Timeout | null;
   /** Null only while the wiki is being created or re-watched. */
   watcher: FSWatcher | null;
   readonly subscribers: Map<number, { contents: WebContents; count: number }>;
@@ -232,6 +250,20 @@ function scheduleRecent(wiki: Wiki): void {
   }, DEBOUNCE_MS);
 }
 
+/** Tell every window showing this wiki that its links changed, at most once per interval while it is indexed. */
+function scheduleLinks(wiki: Wiki): void {
+  wiki.linksTimer ??= setTimeout(() => {
+    wiki.linksTimer = null;
+    send(wiki, IPC.wikiLinks, wiki.root);
+  }, LINKS_INTERVAL_MS);
+}
+
+/** The link rules for a listing: the same index the reader resolves links with. */
+function linkRules(root: string, listing: readonly WikiListingEntry[]): WikiIndex {
+  const files = listing.filter((e) => e.kind === 'file').map((e) => e.path);
+  return new WikiIndex(root, files, { readmeAsPage: folderReadmeAsPage });
+}
+
 /** A page is gone or no longer shown: drop its change time. */
 function forgetTime(wiki: Wiki, rel: string): void {
   if (wiki.mtimes.delete(rel)) scheduleRecent(wiki);
@@ -239,6 +271,7 @@ function forgetTime(wiki: Wiki, rel: string): void {
 
 function forget(wiki: Wiki, rel: string): void {
   wiki.search.remove(rel);
+  wiki.links.removePage(rel);
   wiki.indexedBytes -= wiki.indexedSizes.get(rel) ?? 0;
   wiki.indexedSizes.delete(rel);
 }
@@ -284,7 +317,7 @@ async function indexPage(wiki: Wiki, rel: string): Promise<void> {
     wiki.indexedSizes.set(rel, info.size);
     const text = decodeText(await readFile(real)).text;
     if (!current()) return;
-    wiki.search.upsert(rel, text);
+    wiki.links.setPage(rel, wiki.search.upsert(rel, text).links);
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.warn(`[wiki] could not index ${rel}:`, err);
     if (current()) {
@@ -303,6 +336,7 @@ async function indexAll(wiki: Wiki): Promise<void> {
     await new Promise((resolve) => setImmediate(resolve));
   }
   wiki.indexing = false;
+  scheduleLinks(wiki);
 }
 
 function send(wiki: Wiki, channel: string, payload: unknown): void {
@@ -320,6 +354,7 @@ function scheduleRescan(wiki: Wiki): void {
       if (generation !== wiki.rescanGeneration || wikis.get(wiki.root) !== wiki) return;
       wiki.snapshot = { ...wiki.snapshot, ...scan };
       send(wiki, IPC.wikiUpdate, wiki.snapshot);
+      void wiki.links.setWiki(linkRules(wiki.root, scan.listing));
     });
   }, DEBOUNCE_MS);
 }
@@ -383,6 +418,7 @@ function release(wiki: Wiki): void {
   if (wiki.subscribers.size > 0) return;
   if (wiki.rescanTimer) clearTimeout(wiki.rescanTimer);
   if (wiki.recentTimer) clearTimeout(wiki.recentTimer);
+  if (wiki.linksTimer) clearTimeout(wiki.linksTimer);
   for (const t of wiki.fileTimers.values()) clearTimeout(t.timer);
   void wiki.watcher?.close();
   wikis.delete(wiki.root);
@@ -405,6 +441,8 @@ async function createWiki(root: string): Promise<Wiki | null> {
     root,
     snapshot: { root, title, ...scan },
     search: new WikiSearch(root, title, folderReadmeAsPage),
+    links: new LinkIndex(linkRules(root, scan.listing), () => scheduleLinks(wiki)),
+    linksTimer: null,
     watcher: null,
     subscribers: new Map(),
     rescanTimer: null,
@@ -424,10 +462,14 @@ async function createWiki(root: string): Promise<Wiki | null> {
   return wiki;
 }
 
-/** Apply the "Use README as Folder Page" setting to quick open's titles; the tree is the renderer's. */
+/** Apply the "Use README as Folder Page" setting to quick open's titles and to links; the tree is the renderer's. */
 export function setFolderReadmeAsPage(on: boolean): void {
+  if (on === folderReadmeAsPage) return;
   folderReadmeAsPage = on;
-  for (const wiki of wikis.values()) wiki.search.setReadmeAsPage(on);
+  for (const wiki of wikis.values()) {
+    wiki.search.setReadmeAsPage(on);
+    void wiki.links.setWiki(linkRules(wiki.root, wiki.snapshot.listing));
+  }
 }
 
 /**
@@ -460,6 +502,7 @@ export async function setShowHiddenFolders(on: boolean): Promise<void> {
         for (const rel of [...wiki.mtimes.keys()]) if (!pages.has(rel)) forgetTime(wiki, rel);
         wiki.indexIncomplete = false;
         send(wiki, IPC.wikiUpdate, wiki.snapshot);
+        void wiki.links.setWiki(linkRules(wiki.root, scan.listing));
         void indexAll(wiki);
       }),
   );
@@ -504,6 +547,44 @@ export function searchWiki(raw: unknown, query: unknown): SearchResponse {
   if (!wiki || typeof query !== 'string') return { results: [], indexing: false, incomplete: false };
   return {
     results: wiki.search.query(query),
+    indexing: wiki.indexing,
+    incomplete: wiki.indexIncomplete || wiki.snapshot.truncated,
+  };
+}
+
+/** The pages of an open wiki that link to the page at `rawPath`. */
+export function backlinks(raw: unknown, rawPath: unknown): Backlinks {
+  const wiki = lookup(raw);
+  const prefix = wiki ? `${wiki.root.replace(/\/$/, '')}/` : '';
+  if (!wiki || typeof rawPath !== 'string' || !rawPath.startsWith(prefix)) return { pages: [], indexing: false };
+  return {
+    pages: wiki.links.backlinks(rawPath.slice(prefix.length)).map((b) => ({
+      path: prefix + b.from,
+      links: b.links.map(({ text, before, after }) => ({ text, before, after })),
+    })),
+    indexing: wiki.indexing,
+  };
+}
+
+/** Every page of an open wiki and the links between them, for the link map. */
+export function wikiGraph(raw: unknown): WikiGraph {
+  const wiki = lookup(raw);
+  if (!wiki) return { pages: [], links: [], indexing: false, incomplete: false };
+  const pages = wiki.snapshot.listing
+    .filter((e) => e.kind === 'file' && isMarkdownFile(e.path))
+    .map((e) => e.path)
+    .filter((rel) => wiki.snapshot.showHidden || !isGitHubWikiChrome(rel));
+  const at = new Map(pages.map((rel, i) => [rel, i]));
+  const links: [number, number][] = [];
+  for (const [from, to] of wiki.links.pairs()) {
+    const a = at.get(from);
+    const b = at.get(to);
+    if (a !== undefined && b !== undefined) links.push([a, b]);
+  }
+  const prefix = `${wiki.root.replace(/\/$/, '')}/`;
+  return {
+    pages: pages.map((rel) => prefix + rel),
+    links,
     indexing: wiki.indexing,
     incomplete: wiki.indexIncomplete || wiki.snapshot.truncated,
   };

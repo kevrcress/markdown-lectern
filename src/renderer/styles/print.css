@@ -35,6 +35,7 @@
   .mdv .work > :not(.scroll),
   .mdv .scroll > :not(.doc),
   .mdv .crumbs,
+  .mdv .backlinks,
   .mdv .code-head .ibtn,
   .mdv .load-images {
     display: none !important;

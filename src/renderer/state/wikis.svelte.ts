@@ -78,6 +78,8 @@ function sameRoot(a: string, b: string): boolean {
 
 class WikiStore {
   views = $state<WikiView[]>([]);
+  /** Raised when the main process says links changed: whatever shows links asks for them again. */
+  linksVersion = $state(0);
 
   get(root: string | null): WikiView | undefined {
     return root === null ? undefined : this.views.find((v) => sameRoot(v.root, root));
