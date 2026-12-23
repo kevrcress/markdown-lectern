@@ -21,6 +21,7 @@ const DEFAULT_SETTINGS: Settings = {
 };
 const DEFAULT_STATE: PersistedState = {
   theme: 'paper',
+  darkTheme: null,
   reader: {},
   recent: [],
   pinned: [],
@@ -147,6 +148,7 @@ function parseState(raw: unknown): PersistedState {
   }
   return {
     theme: typeof raw['theme'] === 'string' ? raw['theme'] : DEFAULT_STATE.theme,
+    darkTheme: typeof raw['darkTheme'] === 'string' ? raw['darkTheme'] : null,
     reader,
     recent: recent.slice(0, MAX_RECENT),
     pinned,

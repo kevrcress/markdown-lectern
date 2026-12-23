@@ -140,6 +140,7 @@ Pictures from the internet are not loaded by default, so a document cannot tell 
 Click the theme button in the top bar (it shows the theme's name), or press ⌘, / Ctrl+,.
 
 - **Presets:** Paper, Late Night and Broadsheet, plus any themes you add.
+- **Match system light and dark mode:** pick one theme for light mode and one for dark, and windows switch when your system does. Picking a theme while this is on sets it for the mode you are in.
 - **Reading:** content width, text size, body font, and the colours used for code. Each theme remembers its own choices. ⌘+ / ⌘− / ⌘0 (Ctrl++ / Ctrl+− / Ctrl+0) change the text size too.
 - **Colors:** click any colour to change it. Changing a preset makes an editable copy first, so the presets never change.
 - In a wiki, **Use this theme only for “…”** gives that wiki its own look.
@@ -499,6 +500,7 @@ npm run test:e2e
 - `e2e/reopen-tabs.spec.ts`: windows, tabs and reading positions come back after a restart, skipping deleted pages, unless the setting is off
 - `e2e/attachments.spec.ts`: a linked PDF opens in its app; a script, a symlink out of the folder and a missing file do not
 - `e2e/math.spec.ts`: formulas are laid out in the theme's colour, and dollar amounts stay text
+- `e2e/system-theme.spec.ts`: the theme follows the system light or dark mode, and picking a theme sets the current mode's
 - `e2e/section-pdf.spec.ts`: **File › Export Wiki as PDF** and a folder's **Export as PDF** save one PDF of the sample wiki, or of one folder, with a page per sheet and bookmarks
 
 The **Tests** workflow (`.github/workflows/tests.yml`) runs lint, type checks and both test suites on every pull request and every push to `main`. The unit and end-to-end tests run on macOS and Windows.

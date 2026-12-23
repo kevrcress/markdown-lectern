@@ -78,9 +78,12 @@ const api: LecternApi = {
   getState: () => ipcRenderer.invoke(IPC.getState),
   onState: (cb) => subscribe<PersistedState>(IPC.state, cb),
   setTheme: (id) => ipcRenderer.invoke(IPC.setTheme, id),
+  setDarkTheme: (id) => ipcRenderer.invoke(IPC.setDarkTheme, id),
   setReader: (themeId, prefs) => ipcRenderer.invoke(IPC.setReader, themeId, prefs),
   listThemes: () => ipcRenderer.invoke(IPC.listThemes),
   onThemes: (cb) => subscribe<ThemeEntry[]>(IPC.themes, cb),
+  systemDark: () => ipcRenderer.invoke(IPC.getSystemDark),
+  onSystemDark: (cb) => subscribe<boolean>(IPC.systemDark, cb),
   openThemesFolder: () => ipcRenderer.invoke(IPC.openThemesFolder),
 
   contextMenu: (items, x, y) => ipcRenderer.invoke(IPC.contextMenu, items, x, y),

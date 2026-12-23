@@ -1,4 +1,4 @@
-import { app, BrowserWindow, shell } from 'electron';
+import { app, BrowserWindow, nativeTheme, shell } from 'electron';
 import path from 'node:path';
 import { IPC } from '../shared/api';
 import { acceptTargets, pathArgs } from './files';
@@ -21,7 +21,16 @@ import { listThemes, onThemes, startThemes, stopThemes, themesDir } from './them
 import { closeAllWatchers } from './watch';
 import { closeAllWikis, setFolderReadmeAsPage, setShowHiddenFolders } from './wiki';
 import { loadSessions, saveSessions } from './session';
-import { appOrigin, broadcast, createWindow, noteQuitting, openPaths, targetWindow, watchSessions } from './windows';
+import {
+  appOrigin,
+  broadcast,
+  createWindow,
+  noteQuitting,
+  openPaths,
+  targetWindow,
+  updateBackgrounds,
+  watchSessions,
+} from './windows';
 
 const DEV_URL = MAIN_WINDOW_VITE_DEV_SERVER_URL;
 
@@ -109,7 +118,14 @@ function start(): void {
       buildMenu(settings, actions, Boolean(DEV_URL));
       broadcast(IPC.settings, settings);
     });
-    onState((state) => broadcast(IPC.state, state));
+    onState((state) => {
+      broadcast(IPC.state, state);
+      updateBackgrounds();
+    });
+    nativeTheme.on('updated', () => {
+      updateBackgrounds();
+      broadcast(IPC.systemDark, nativeTheme.shouldUseDarkColors);
+    });
     onThemes((themes) => broadcast(IPC.themes, themes));
     // Fall back to Paper if the remembered theme file was removed.
     if (!listThemes().some((t) => t.id === getState().theme))

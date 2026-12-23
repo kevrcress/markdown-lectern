@@ -46,8 +46,14 @@
 
   /** A wiki can carry its own theme; otherwise the global choice applies. */
   const wikiThemeId = $derived(active?.wikiRoot ? ui.persisted.wikiTheme[active.wikiRoot] : undefined);
+  /** The system is in dark mode (from the main process: the page's own media query does not follow it). */
+  let systemDark = $state(false);
+  const matchSystem = $derived(ui.persisted.darkTheme !== null);
+  const globalThemeId = $derived(
+    matchSystem && systemDark ? (ui.persisted.darkTheme ?? ui.persisted.theme) : ui.persisted.theme,
+  );
   const baseTheme = $derived<ThemeEntry | undefined>(
-    ui.themes.find((t) => t.id === (wikiThemeId ?? ui.persisted.theme)) ?? ui.themes.find((t) => t.id === 'paper'),
+    ui.themes.find((t) => t.id === (wikiThemeId ?? globalThemeId)) ?? ui.themes.find((t) => t.id === 'paper'),
   );
   const theme = $derived<ThemeEntry | undefined>(
     baseTheme && Object.keys(preview).length > 0
@@ -113,7 +119,27 @@
     preview = {};
     const root = active?.wikiRoot;
     if (root && wikiThemeId !== undefined) void window.lectern.setWikiTheme(root, id);
+    else if (matchSystem && systemDark) void window.lectern.setDarkTheme(id);
     else void window.lectern.setTheme(id);
+  }
+
+  /** Follow the system's light or dark mode, starting from the theme in use: it keeps its slot, the other gets a sensible preset. */
+  async function setMatchSystem(on: boolean): Promise<void> {
+    if (!on) {
+      // Keep whatever is showing now.
+      if (systemDark && ui.persisted.darkTheme) await window.lectern.setTheme(ui.persisted.darkTheme);
+      await window.lectern.setDarkTheme(null);
+      return;
+    }
+    const current = ui.themes.find((t) => t.id === ui.persisted.theme);
+    const firstLight = ui.themes.find((t) => !t.dark)?.id ?? 'paper';
+    const firstDark = ui.themes.find((t) => t.dark)?.id ?? 'night';
+    if (current?.dark) {
+      await window.lectern.setDarkTheme(current.id);
+      await window.lectern.setTheme(firstLight);
+    } else {
+      await window.lectern.setDarkTheme(firstDark);
+    }
   }
 
   /** Save a colour. A preset is copied to an editable user theme first, so presets never change. */
@@ -677,6 +703,7 @@
         ui.themes = themes;
         preview = {};
       }),
+      window.lectern.onSystemDark((dark) => (systemDark = dark)),
       window.lectern.onState((state) => {
         ui.persisted = state;
       }),
@@ -693,12 +720,14 @@
       }),
     ];
     void (async () => {
-      const [info, settings, persisted, themes] = await Promise.all([
+      const [info, settings, persisted, themes, dark] = await Promise.all([
         window.lectern.appInfo(),
         window.lectern.getSettings(),
         window.lectern.getState(),
         window.lectern.listThemes(),
+        window.lectern.systemDark(),
       ]);
+      systemDark = dark;
       ui.info = info;
       ui.settings = settings;
       ui.persisted = persisted;
@@ -840,6 +869,13 @@
           wikiTitle={activeWiki?.title ?? null}
           wikiOverride={wikiThemeId !== undefined}
           onPick={pickTheme}
+          {matchSystem}
+          {systemDark}
+          lightId={ui.persisted.theme}
+          darkId={ui.persisted.darkTheme}
+          onMatchSystem={(on) => void setMatchSystem(on)}
+          onPickFor={(slot, id) =>
+            void (slot === 'dark' ? window.lectern.setDarkTheme(id) : window.lectern.setTheme(id))}
           onReader={setReader}
           onPreviewToken={(token, value) => {
             preview = { ...preview, [token]: value };

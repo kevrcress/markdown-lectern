@@ -17,6 +17,7 @@ const DEFAULT_SETTINGS: Settings = {
 };
 const DEFAULT_PERSISTED: PersistedState = {
   theme: 'paper',
+  darkTheme: null,
   reader: {},
   recent: [],
   pinned: [],
