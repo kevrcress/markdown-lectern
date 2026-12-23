@@ -125,6 +125,16 @@ Choose **File › Open Folder…** (⇧⌘O / Ctrl+Shift+O), or drag a folder on
 - **Next / previous heading** (⌥↓ ⌥↑ / Alt+↓ Alt+↑) steps through the document. **Back to top** appears on long documents.
 - **Bookmarks** (⌘D / Ctrl+D, or the bookmark button in the top bar) keep pages you come back to. They are listed on the start screen, grouped under the wiki or folder they belong to, and an open wiki shows its own bookmarks at the top of the sidebar, above the page tree. Opening a bookmark from the start screen opens its wiki at that page.
 
+### Enlarge an image or diagram
+
+Click an image or a diagram, or press Enter when it has keyboard focus (Tab), to see it on its own, filling the window.
+
+- **Zoom:** **+** and **−**, the buttons in the bar, or pinch on a trackpad (⌘ / Ctrl and the scroll wheel with a mouse). **0** fits it to the window, **1** shows it at its actual size.
+- **Move around:** drag, scroll, or use the arrow keys.
+- **Close:** Esc, the **✕** button, or click beside the picture. Keyboard focus goes back to where it was.
+
+Diagrams are redrawn at every size, so they stay sharp, in the theme's colours. An image that is a link opens the link instead.
+
 ### Recently changed pages
 
 In an open folder, **Recently changed** in the sidebar lists the five pages edited most recently, newest first, with how long ago each changed. It updates as files are saved, added or deleted. Click the heading to fold it away.
@@ -519,6 +529,7 @@ npm run test:e2e
 - `e2e/math.spec.ts`: formulas are laid out in the theme's colour, and dollar amounts stay text
 - `e2e/system-theme.spec.ts`: the theme follows the system light or dark mode, and picking a theme sets the current mode's
 - `e2e/recent-changes.spec.ts`: recently changed pages are listed newest first and follow edits and deletions
+- `e2e/image-zoom.spec.ts`: a click or Enter enlarges an image or a diagram (sharp, in the theme's colours, above everything else), keys, pinch and dragging zoom and pan, Esc and the close button put focus back, and an image inside a link follows the link
 - `e2e/cli.spec.ts`: the packaged macOS app carries the `lectern` script, which finds the app through a link and refuses paths that are not Markdown or folders (`src/main/cli.test.ts` covers the script, installing and removing the link, and the Windows `lectern.cmd`)
 - `e2e/section-pdf.spec.ts`: **File › Export Wiki as PDF** and a folder's **Export as PDF** save one PDF of the sample wiki, or of one folder, with a page per sheet and bookmarks
 

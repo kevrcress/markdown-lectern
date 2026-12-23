@@ -17,6 +17,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '0.10.0',
+    date: '2026-12-22',
+    changes: [
+      'Click an image or diagram to enlarge it. Zoom with + and − or a pinch, drag to move around, and press Esc to close.',
+    ],
+  },
+  {
     version: '0.9.0',
     date: '2026-12-22',
     changes: [
