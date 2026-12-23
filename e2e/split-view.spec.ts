@@ -120,17 +120,27 @@ test('the right-click menus open a link or a sidebar page to the side', async ()
 test('View › Split View shows the page twice, at the same place, and F6 and Close Tab act on one side', async () => {
   await inTree('Long').click();
   await expect(title('main')).toHaveText('Long page');
+  // The heading goes right to the top edge: then it, and not the section before it, marks the place, and how
+  // much taller that section gets at half the width (which depends on the fonts) makes no difference.
   await pane('main')
     .locator('h2#part-20')
-    .evaluate((el) => el.scrollIntoView());
+    .evaluate((el) => {
+      const view = el.closest('main');
+      if (view) view.scrollTop += el.getBoundingClientRect().top - view.getBoundingClientRect().top;
+    });
+  /** How far the heading is from the top edge of its side. */
   const top = async (which: 'main' | 'side'): Promise<number> =>
-    (await pane(which).locator('h2#part-20').boundingBox())?.y ?? 9999;
+    pane(which)
+      .locator('h2#part-20')
+      .evaluate((el) => {
+        const view = el.closest('main');
+        return view ? el.getBoundingClientRect().top - view.getBoundingClientRect().top : 9999;
+      });
+  expect(Math.abs(await top('main'))).toBeLessThan(2);
   await menu('View', 'Split View');
   await expect(title('side')).toHaveText('Long page');
-  // Half the width makes each section taller, so allow for part of one.
   for (const which of ['main', 'side'] as const) {
-    await expect.poll(() => top(which)).toBeGreaterThan(0);
-    await expect.poll(() => top(which)).toBeLessThan(350);
+    await expect.poll(async () => Math.abs(await top(which))).toBeLessThan(2);
   }
   await expect(pane('side')).toHaveClass(/reading/);
 
