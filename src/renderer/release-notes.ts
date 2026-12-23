@@ -17,6 +17,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '0.4.0',
+    date: '2026-12-22',
+    changes: [
+      'Your windows and tabs come back when you reopen the app, at the place you were reading. Turn it off in View › Reopen Tabs at Startup.',
+    ],
+  },
+  {
     version: '0.3.0',
     date: '2026-12-22',
     changes: ['If a window crashes or freezes, you can now reload it and get your open tabs back.'],

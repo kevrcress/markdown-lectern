@@ -1,11 +1,11 @@
 <script lang="ts">
   import { imagePlaceholder, type TocEntry } from '@lectern/renderer-core';
   import type { Theme } from '@lectern/renderer-core/themes';
-  import type { ThemeEntry } from '../../shared/api';
+  import type { ScrollAnchor, ThemeEntry } from '../../shared/api';
   import { displayFolder } from '../doc';
   import { handleCopyClick, handleDocClick } from '../links';
   import { drawAllDiagrams, drawDiagrams } from '../mermaid';
-  import type { ScrollAnchor, Tab } from '../state/tabs.svelte';
+  import type { Tab } from '../state/tabs.svelte';
   import type { WikiView } from '../state/wikis.svelte';
   import { showToast } from '../state/ui.svelte';
 

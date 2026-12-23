@@ -20,7 +20,8 @@ import {
 import { listThemes, onThemes, startThemes, stopThemes, themesDir } from './themes';
 import { closeAllWatchers } from './watch';
 import { closeAllWikis, setFolderReadmeAsPage, setShowHiddenFolders } from './wiki';
-import { appOrigin, broadcast, createWindow, openPaths, targetWindow } from './windows';
+import { loadSessions, saveSessions } from './session';
+import { appOrigin, broadcast, createWindow, noteQuitting, openPaths, targetWindow, watchSessions } from './windows';
 
 const DEV_URL = MAIN_WINDOW_VITE_DEV_SERVER_URL;
 
@@ -96,6 +97,7 @@ function start(): void {
       setLoadRemoteImages: (on) => updateSettings({ loadRemoteImages: on }),
       setShowHiddenFolders: (on) => updateSettings({ showHiddenFolders: on }),
       setFolderReadmeAsPage: (on) => updateSettings({ folderReadmeAsPage: on }),
+      setReopenTabs: (on) => updateSettings({ reopenTabs: on }),
     };
     buildMenu(getSettings(), actions, Boolean(DEV_URL));
 
@@ -103,6 +105,7 @@ function start(): void {
       setRemoteImagesAllowed(settings.loadRemoteImages);
       void setShowHiddenFolders(settings.showHiddenFolders);
       setFolderReadmeAsPage(settings.folderReadmeAsPage);
+      if (!settings.reopenTabs) saveSessions([]);
       buildMenu(settings, actions, Boolean(DEV_URL));
       broadcast(IPC.settings, settings);
     });
@@ -114,11 +117,22 @@ function start(): void {
 
     const argvStart = app.isPackaged ? 1 : 2;
     let initial = await acceptTargets([...pathArgs(process.argv.slice(argvStart)), ...early]);
-    if (initial.length === 0 && !app.isPackaged && process.env['LECTERN_NO_SAMPLE'] === undefined) {
+    const windows = getSettings().reopenTabs ? await loadSessions() : [];
+    if (
+      initial.length === 0 &&
+      windows.length === 0 &&
+      !app.isPackaged &&
+      process.env['LECTERN_NO_SAMPLE'] === undefined
+    ) {
       initial = await acceptTargets([path.resolve(app.getAppPath(), 'fixtures', 'rendering-sample.md')]);
     }
+    watchSessions((open) => {
+      if (getSettings().reopenTabs) saveSessions(open);
+    });
     isReady = true;
-    createWindow(initial);
+    // Files the app was started with open in front, in the last window brought back.
+    for (const session of windows.slice(0, -1)) createWindow([], undefined, session);
+    createWindow(initial, undefined, windows.at(-1));
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -128,6 +142,8 @@ function start(): void {
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
   });
+
+  app.on('before-quit', noteQuitting);
 
   app.on('will-quit', () => {
     void Promise.all([closeAllWatchers(), closeAllWikis(), stopThemes(), closeStore()]);

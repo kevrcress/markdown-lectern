@@ -40,7 +40,7 @@
   /** Focus mode hides the rail and fades the top bar; `peek` reveals the bar when the pointer nears the top. */
   let focusMode = $state(false);
   let peek = $state(false);
-  /** Tabs from before a reload are back, so the main process may be told what is open. */
+  /** Tabs from last time are back, so the main process may be told what is open. */
   let restored = $state(false);
 
   /** A wiki can carry its own theme; otherwise the global choice applies. */
@@ -75,6 +75,16 @@
 
   $effect(() => {
     if (restored) window.lectern.reportSession(tabs.session());
+  });
+
+  // Remember the reading position once scrolling settles.
+  $effect(() => {
+    if (!restored || progress < 0) return;
+    const id = tabs.activeId;
+    const timer = window.setTimeout(() => {
+      if (tabs.activeId === id) tabs.notePlace();
+    }, 250);
+    return () => window.clearTimeout(timer);
   });
 
   $effect(() => {
@@ -665,9 +675,11 @@
       ui.persisted = persisted;
       ui.themes = themes;
       const session = await window.lectern.takeSession();
-      if (session) await tabs.restore(session);
+      if (session) tabs.restore(session);
       restored = true;
+      // Files waiting to open come to the front; otherwise the tab that was active does.
       await tabs.open(await window.lectern.takePendingPaths());
+      await tabs.wakeActive();
     })();
     return () => offs.forEach((off) => off());
   });

@@ -1,6 +1,6 @@
 import type { RenderResult } from '@lectern/renderer-core';
 import { tick } from 'svelte';
-import type { FolderContext, FsEvent, OpenTarget, WikiSnapshot, WindowSession } from '../../shared/api';
+import type { FolderContext, FsEvent, OpenTarget, ScrollAnchor, WikiSnapshot, WindowSession } from '../../shared/api';
 import { firstChangedLine, renderSingle, renderWikiPage } from '../doc';
 import { showToast, ui } from './ui.svelte';
 import { wikis, type WikiView } from './wikis.svelte';
@@ -33,14 +33,10 @@ export interface Tab {
   back: HistoryEntry[];
   forward: HistoryEntry[];
   scrollTop: number;
+  /** Where the reader was when last noted, for bringing the tab back later. */
+  place: ScrollAnchor | null;
   /** Brought back but not loaded yet: it loads the first time it is shown. Holds its title until then. */
   asleep: { readonly title: string } | null;
-}
-
-/** A position in the document that survives a re-render: a heading id and the offset below it. */
-export interface ScrollAnchor {
-  readonly id: string | null;
-  readonly offset: number;
 }
 
 /** What the document view does for the store; set by App on mount. */
@@ -79,6 +75,7 @@ function newTab(): Tab {
     back: [],
     forward: [],
     scrollTop: 0,
+    place: null,
     asleep: null,
   };
 }
@@ -151,23 +148,37 @@ class TabStore {
   session(): WindowSession {
     const open = this.tabs.filter((t) => t.path !== null);
     return {
-      tabs: open.map((t) => ({ path: t.path ?? '', wikiRoot: t.wikiRoot, title: this.title(t) })),
+      tabs: open.map((t) => ({
+        path: t.path ?? '',
+        wikiRoot: t.wikiRoot,
+        title: this.title(t),
+        place: t.place && { ...t.place },
+      })),
       active: open.findIndex((t) => t.id === this.activeId),
     };
   }
 
-  /** Bring back a window's tabs. Only the active one loads now; the others load when first shown. */
-  async restore(session: WindowSession): Promise<void> {
+  /** Note where the reader is in the tab on screen. */
+  notePlace(): void {
+    if (this.active?.doc) this.active.place = this.position(this.active);
+  }
+
+  /** Bring back a window's tabs. Each loads when first shown; `wakeActive` loads the one on screen. */
+  restore(session: WindowSession): void {
     if (session.tabs.length === 0) return;
     const restored = session.tabs.map((t): Tab => ({
       ...newTab(),
       path: t.path,
       wikiRoot: t.wikiRoot,
+      place: t.place,
       asleep: { title: t.title },
     }));
     const active = restored[session.active] ?? newTab();
     this.tabs = restored.includes(active) ? restored : [...restored, active];
     this.activeId = active.id;
+  }
+
+  async wakeActive(): Promise<void> {
     if (this.active) await this.wake(this.active);
   }
 
@@ -183,7 +194,7 @@ class TabStore {
     }
     if (!tab.asleep) return;
     if (wikiRoot !== null && !view) tab.error = `${wikiRoot}: that folder could not be opened.`;
-    else await this.load(tab, path, null, view?.root ?? null);
+    else await this.load(tab, path, null, view?.root ?? null, tab.place);
   }
 
   /** Open files and folders. A file inside an open wiki opens as a page of that wiki. */
@@ -256,12 +267,13 @@ class TabStore {
 
   private switchTo(id: number): void {
     const current = this.active;
+    this.notePlace();
     if (current && this.view) current.scrollTop = this.view.scrollTop();
     this.activeId = id;
   }
 
   async activate(id: number): Promise<void> {
-    if (id === this.activeId) return;
+    if (id === this.activeId) return this.wakeActive();
     this.switchTo(id);
     const tab = this.active;
     if (tab?.asleep) return this.wake(tab);
@@ -414,6 +426,7 @@ class TabStore {
     tab.path = filePath;
     tab.wikiRoot = wikiRoot;
     tab.asleep = null;
+    tab.place = restore;
     tab.error = null;
     tab.gone = false;
     tab.doc = { path: filePath, text: read.file.text, result, folder, allowRemote: remote };

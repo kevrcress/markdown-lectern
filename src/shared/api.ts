@@ -117,6 +117,8 @@ export interface Settings {
   readonly showHiddenFolders: boolean;
   /** A folder's `README.md` (or `index.md`) is the folder's own page in the tree. On by default. */
   readonly folderReadmeAsPage: boolean;
+  /** Bring back the windows and tabs from last time when the app starts. On by default. */
+  readonly reopenTabs: boolean;
 }
 
 /** App state the user does not edit by hand: the chosen theme and reader overrides per theme. */
@@ -184,12 +186,20 @@ export type ExportPdfResult =
   | { readonly ok: true; readonly path: string }
   | { readonly ok: false; readonly canceled?: boolean; readonly error?: string };
 
+/** A position in a document that survives a re-render: a heading id and the offset below it. */
+export interface ScrollAnchor {
+  readonly id: string | null;
+  readonly offset: number;
+}
+
 /** An open tab, remembered so a window can be brought back. */
 export interface SessionTab {
   readonly path: string;
   /** The tab's wiki, or null for a single file. */
   readonly wikiRoot: string | null;
   readonly title: string;
+  /** Where the reader was, or null for the top of the page. */
+  readonly place: ScrollAnchor | null;
 }
 
 export interface WindowSession {
@@ -208,7 +218,7 @@ export interface LecternApi {
   /** Files and folders waiting to open in this window (command line, Finder, a second launch, the menu). */
   takePendingPaths(): Promise<OpenTarget[]>;
   onOpenPaths(cb: (targets: OpenTarget[]) => void): Unsubscribe;
-  /** Tabs to bring back in this window because its page was reloaded, or null. */
+  /** Tabs to bring back in this window, from last time or because its page was reloaded, or null. */
   takeSession(): Promise<WindowSession | null>;
   /** Tell the main process which tabs this window has open. */
   reportSession(session: WindowSession): void;
