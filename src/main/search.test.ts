@@ -100,8 +100,9 @@ describe('folder scan safety', () => {
 });
 
 describe('folder scan of a folder of repositories', () => {
-  it('lists every project, skipping build output and hidden folders', async () => {
-    const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs');
+  // Writing 6,000 files takes several seconds on Windows (CI took 8 s), past Vitest's 5 s default.
+  it('lists every project, skipping build output and hidden folders', { timeout: 30_000 }, async () => {
+    const { mkdtempSync, mkdirSync, rmSync, writeFileSync } = await import('node:fs');
     const { tmpdir } = await import('node:os');
     const path = await import('node:path');
     const repos = mkdtempSync(path.join(tmpdir(), 'lectern-repos-'));
@@ -123,14 +124,18 @@ describe('folder scan of a folder of repositories', () => {
     project('DB/Schema');
     project('Web/Portal/docs');
 
-    const { listing, truncated } = await scanFolder(repos);
-    const paths = listing.map((e) => e.path);
-    expect(truncated).toBe(false);
-    for (const page of ['API/Orders/README.md', 'DB/Schema/README.md', 'Web/Portal/docs/README.md']) {
-      expect(paths).toContain(page);
+    try {
+      const { listing, truncated } = await scanFolder(repos);
+      const paths = listing.map((e) => e.path);
+      expect(truncated).toBe(false);
+      for (const page of ['API/Orders/README.md', 'DB/Schema/README.md', 'Web/Portal/docs/README.md']) {
+        expect(paths).toContain(page);
+      }
+      expect(paths).toContain('API/Orders/.attachments/README.md');
+      expect(paths.some((p) => p.includes('/bin') || p.includes('/obj') || p.includes('.git'))).toBe(false);
+    } finally {
+      rmSync(repos, { recursive: true, force: true });
     }
-    expect(paths).toContain('API/Orders/.attachments/README.md');
-    expect(paths.some((p) => p.includes('/bin') || p.includes('/obj') || p.includes('.git'))).toBe(false);
   });
 });
 
