@@ -25,6 +25,18 @@ body {
   -webkit-app-region: drag;
   user-select: none;
 }
+/*
+ * A full-window view covers the top bar, but dragging goes by position, not by what is on top: without these, a
+ * click on its header would move the window. Its own header moves the window instead, except on a button.
+ */
+.zoom-view,
+.zoom-bar button {
+  -webkit-app-region: no-drag;
+}
+.zoom-bar {
+  -webkit-app-region: drag;
+  user-select: none;
+}
 
 /* macOS draws real traffic lights; .lights is only the space they occupy (3 × 12px + 2 × 8px gaps). */
 .lights {
@@ -568,9 +580,21 @@ body {
   margin: 0;
   color: var(--accent);
 }
+.release-count {
+  margin: 0 auto 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
 .release-notes-close {
   margin: -6px -10px -6px 0;
   color: var(--muted);
+}
+/* Several unread releases scroll, so the rest of the start screen stays in reach. */
+.release-list {
+  max-height: max(200px, 40vh);
+  margin-right: -10px;
+  padding-right: 10px;
+  overflow-y: auto;
 }
 .release h3 {
   margin: 8px 0 4px;

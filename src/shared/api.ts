@@ -211,6 +211,8 @@ export interface PersistedState {
   readonly wikiTheme: Readonly<Record<string, string>>;
   /** The newest release whose notes were dismissed on the start screen; null before the first dismissal. */
   readonly releaseNotesSeen: string | null;
+  /** The version the app was first run at; null when that was before this was recorded. */
+  readonly firstVersion: string | null;
 }
 
 export interface PinnedItem {

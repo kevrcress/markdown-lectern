@@ -139,7 +139,23 @@
 
 <dialog class="zoom-view health" bind:this={dialog} aria-label="Health of {wiki.title}" onclose={onClose}>
   <div class="zoom-bar">
-    <span class="zoom-name">{wiki.title}</span>
+    <button class="ibtn zoom-back" title="Back to the page (Esc)" onclick={() => dialog?.close()}>
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.6"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M13 8H3m4.5-4.5L3 8l4.5 4.5" />
+      </svg>
+      Back to page
+    </button>
+    <span class="zoom-name">Wiki Health: {wiki.title}</span>
     <div class="map-scope" role="group" aria-label="What to show">
       {#each sections as s (s.id)}
         <button class="ibtn" aria-pressed={section === s.id} onclick={() => select(s.id)}>
@@ -147,7 +163,6 @@
         </button>
       {/each}
     </div>
-    <button class="ibtn" aria-label="Close" title="Close (Esc)" onclick={() => dialog?.close()}>✕</button>
   </div>
   <div class="health-body">
     {#if health}

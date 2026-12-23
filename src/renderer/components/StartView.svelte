@@ -12,6 +12,8 @@
     version: string | undefined;
     /** The newest release whose notes were dismissed. */
     releaseNotesSeen: string | null;
+    /** The version the app was first run at, when known. */
+    firstVersion: string | null;
     /** A newer version, from the new-version check. */
     update: UpdateInfo | null;
     shortcut: (mac: string, other: string) => string;
@@ -27,6 +29,7 @@
     homeDir,
     version,
     releaseNotesSeen,
+    firstVersion,
     update,
     shortcut,
     onOpenFile,
@@ -152,7 +155,7 @@
         <button class="link-btn" onclick={() => window.lectern.openUpdate()}>Download</button>
       </p>
     {/if}
-    <ReleaseNotes seen={releaseNotesSeen} {version} />
+    <ReleaseNotes seen={releaseNotesSeen} first={firstVersion} {version} />
     <h1>Open a file or folder</h1>
     <p class="sub">Drop a Markdown file or a docs folder anywhere in this window.</p>
     <div class="drop">

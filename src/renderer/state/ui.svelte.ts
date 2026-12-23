@@ -26,6 +26,7 @@ const DEFAULT_PERSISTED: PersistedState = {
   bookmarks: [],
   wikiTheme: {},
   releaseNotesSeen: null,
+  firstVersion: null,
 };
 
 /** Window-wide UI state shared by the chrome components. */

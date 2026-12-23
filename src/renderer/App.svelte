@@ -1050,6 +1050,7 @@
           homeDir={ui.info?.homeDir}
           version={ui.info?.version}
           releaseNotesSeen={ui.persisted.releaseNotesSeen}
+          firstVersion={ui.persisted.firstVersion}
           update={ui.update}
           {shortcut}
           onOpenFile={() => void openFile()}

@@ -169,11 +169,11 @@ Cards show words only, without images. Esc closes one, and screen readers read i
 - **Find a page:** type part of its title. Matches light up, and Enter opens the first one.
 - **Around this page** shows only the page you are reading and the pages it links to or is linked from. **Whole wiki** goes back.
 - **Show health** marks pages with broken links or images, orphan pages and pages not changed lately, each with its own shape.
-- **Zoom and move:** **+** and **−** or a pinch zoom, dragging, scrolling or the arrow keys move, and **0** fits everything in the window. Esc closes the map.
+- **Zoom and move:** **+** and **−** or a pinch zoom, dragging, scrolling or the arrow keys move, and **0** fits everything in the window. **Back to page** or Esc closes the map.
 
 ### Wiki health
 
-**View › Wiki Health** (⇧⌘H / Ctrl+Shift+H), or the button beside the wiki's name in the sidebar, lists what needs fixing. It only reports: Lectern never changes your files. The lists follow your edits.
+**View › Wiki Health** (⇧⌘H / Ctrl+Shift+H), or the button beside the wiki's name in the sidebar, lists what needs fixing. It only reports: Lectern never changes your files. The lists follow your edits. **Back to page** at the top left, or Esc, returns to the page you were reading.
 
 - **Broken links** and **Missing images:** every link to a page or file that does not exist, and every image whose file is missing, by page. Click one to open the page at that spot. Links to websites are not checked, and neither are the headings that links point to.
 - **Orphan pages:** pages that no other page links to, and that no `.order` file or GitHub wiki sidebar lists. The page the wiki opens on is never one.
@@ -308,7 +308,7 @@ Double-clicking a file while the app runs opens it as a tab in the running windo
 
 ## Versioning
 
-Every change that ships in the app gets a new version and a release note. After an update, the start screen shows **What's new** with the notes for each version since the one you last dismissed. Closing it with **×** hides it until the next version; **What's new in …** at the top right brings it back.
+Every change that ships in the app gets a new version and a release note. After an update, the start screen shows **What's new** with the notes for every version since the last one you closed, newest first. If you have never closed it, that is every version since the one you started with. Closing it with **×** hides it until the next version; **What's new in …** at the top right brings it back.
 
 1. Raise the version. Use `patch` for fixes, `minor` for new features and `major` for changes that break something people rely on:
 
@@ -611,7 +611,7 @@ npm run test:e2e
 - `e2e/backlinks.spec.ts`: **Linked from** lists the pages linking to a page and follows edits and new pages; the link map opens pages from a dot or a search, narrows to the current page, and closes with Esc
 - `e2e/split-view.spec.ts`: a link, a sidebar page or **Split View** opens a second page beside the first, with its own history, scroll position and live reload; find, the sidebar, F6, **Close Tab** and printing act on the side being read; the divider resizes, and the split comes back after a restart
 - `e2e/link-preview.spec.ts`: hovering or tabbing to a link shows the start of its page or section, a footnote's text, a website's address or that the page is missing, with nothing in the card that loads or can be clicked; Esc, scrolling and following the link close it
-- `e2e/wiki-health.spec.ts`: the report lists a broken link, a missing image and an orphan, opens the page at the problem, sorts pages by last change, marks old ones and follows edits; the link map marks the same pages
+- `e2e/wiki-health.spec.ts`: the report lists a broken link, a missing image and an orphan, opens the page at the problem, sorts pages by last change, marks old ones and follows edits; the link map marks the same pages; **Back to page** closes both, and every button at the top fits in a narrow window
 - `e2e/section-link.spec.ts`: a link to a section is copied from the page, the sidebar or the menu, works when written into another page, and opens from Quick open; a link to a page that is not there says so
 - `e2e/section-bookmark.spec.ts`: a heading is bookmarked from the page, the sidebar or the menu, opens the page there (also after a restart), and says so when the heading is gone
 - `e2e/image-zoom.spec.ts`: a click or Enter enlarges an image or a diagram (sharp, in the theme's colours, above everything else), keys, pinch and dragging zoom and pan, Esc and the close button put focus back, and an image inside a link follows the link
