@@ -16,7 +16,9 @@ import {
   type FsEvent,
   type FsEventKind,
   type SearchResponse,
+  type PageHealth,
   type WikiGraph,
+  type WikiHealth,
   type WikiSnapshot,
 } from '../shared/api';
 import { canonical, grantedRealPath, inside } from './grants';
@@ -317,7 +319,8 @@ async function indexPage(wiki: Wiki, rel: string): Promise<void> {
     wiki.indexedSizes.set(rel, info.size);
     const text = decodeText(await readFile(real)).text;
     if (!current()) return;
-    wiki.links.setPage(rel, wiki.search.upsert(rel, text).links);
+    const { links, images } = wiki.search.upsert(rel, text);
+    wiki.links.setPage(rel, links, images);
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.warn(`[wiki] could not index ${rel}:`, err);
     if (current()) {
@@ -566,14 +569,53 @@ export function backlinks(raw: unknown, rawPath: unknown): Backlinks {
   };
 }
 
+/** The pages people see: every Markdown file but a GitHub wiki's sidebar and footer. Root-relative. */
+function listedPages({ snapshot }: Wiki): string[] {
+  return snapshot.listing
+    .filter((e) => e.kind === 'file' && isMarkdownFile(e.path))
+    .map((e) => e.path)
+    .filter((rel) => snapshot.showHidden || !isGitHubWikiChrome(rel));
+}
+
+/** Broken links and images reported per wiki: far more than anyone reads, and a bound on a hostile one. */
+const MAX_PROBLEMS = 10000;
+
+/** Every page of an open wiki with what is wrong on it, for Wiki Health. */
+export function wikiHealth(raw: unknown): WikiHealth {
+  const wiki = lookup(raw);
+  if (!wiki) return { pages: [], indexing: false, incomplete: false, unchecked: false };
+  const { truncated, filesTruncated } = wiki.snapshot;
+  const prefix = `${wiki.root.replace(/\/$/, '')}/`;
+  let left = MAX_PROBLEMS;
+  const pages = listedPages(wiki).map((rel): PageHealth => {
+    // As in the reader, a listing that was cut short cannot prove that a file is missing.
+    const problems = wiki.links
+      .problems(rel)
+      .filter(
+        (p) => !truncated && (!filesTruncated || (p.kind === 'link' && isMarkdownFile(p.ref.split(/[?#]/)[0] ?? ''))),
+      )
+      .slice(0, left);
+    left -= problems.length;
+    return {
+      path: prefix + rel,
+      mtimeMs: wiki.mtimes.get(rel) ?? null,
+      linked: wiki.links.isLinked(rel),
+      problems,
+    };
+  });
+  return {
+    pages,
+    indexing: wiki.indexing,
+    incomplete: wiki.indexIncomplete || truncated || left <= 0,
+    unchecked: truncated || filesTruncated,
+  };
+}
+
 /** Every page of an open wiki and the links between them, for the link map. */
 export function wikiGraph(raw: unknown): WikiGraph {
   const wiki = lookup(raw);
   if (!wiki) return { pages: [], links: [], indexing: false, incomplete: false };
-  const pages = wiki.snapshot.listing
-    .filter((e) => e.kind === 'file' && isMarkdownFile(e.path))
-    .map((e) => e.path)
-    .filter((rel) => wiki.snapshot.showHidden || !isGitHubWikiChrome(rel));
+  const pages = listedPages(wiki);
   const at = new Map(pages.map((rel, i) => [rel, i]));
   const links: [number, number][] = [];
   for (const [from, to] of wiki.links.pairs()) {

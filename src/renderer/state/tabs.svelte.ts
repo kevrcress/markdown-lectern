@@ -22,9 +22,19 @@ export interface DocState {
   readonly allowRemote: boolean;
 }
 
+/** A broken link or missing image to scroll to, from Wiki Health. */
+export interface Spot {
+  readonly kind: 'link' | 'image';
+  /** As in {@link PageProblem}: the link's `href`, or the image's path as shown. */
+  readonly ref: string;
+}
+
+/** Where on a page to go: a heading's id, or a spot. */
+export type PageAnchor = string | Spot;
+
 export interface HistoryEntry {
   readonly path: string;
-  readonly anchor: string | null;
+  readonly anchor: PageAnchor | null;
   /** Where the reader was on that page, restored on Back/Forward. */
   readonly restore: ScrollAnchor | null;
 }
@@ -60,7 +70,7 @@ export interface DocViewHooks {
   captureAnchor(): ScrollAnchor | null;
   /** Called after the DOM shows the tab's current document. */
   afterRender(opts: {
-    anchor?: string | null;
+    anchor?: PageAnchor | null;
     restore?: ScrollAnchor;
     scrollTop?: number;
     /** Highlight the block holding this source line, scrolling to it first. */
@@ -407,7 +417,7 @@ class TabStore {
   }
 
   /** Split the current tab in two with `path` on the side. If that page cannot be shown, the split goes away. */
-  private async split(tab: Tab, path: string, anchor: string | null, restore: ScrollAnchor | null): Promise<void> {
+  private async split(tab: Tab, path: string, anchor: PageAnchor | null, restore: ScrollAnchor | null): Promise<void> {
     const place = this.position(tab);
     tab.side = newTab();
     tab.sideFocused = false;
@@ -422,7 +432,7 @@ class TabStore {
   }
 
   /** Open a page beside the one being read, in the other pane if there is one. The reader stays where they are. */
-  async openBeside(path: string, anchor: string | null = null): Promise<void> {
+  async openBeside(path: string, anchor: PageAnchor | null = null): Promise<void> {
     const tab = this.current;
     if (!tab || tab.path === null) await this.open([{ path, kind: 'file' }]);
     else if (tab.side) await this.navigate(tab.sideFocused ? tab : tab.side, path, anchor);
@@ -448,7 +458,7 @@ class TabStore {
   }
 
   /** Follow a link in place, recording history. */
-  async navigate(tab: Tab, path: string, anchor: string | null): Promise<void> {
+  async navigate(tab: Tab, path: string, anchor: PageAnchor | null): Promise<void> {
     const here = tab.path ? { path: tab.path, anchor: null, restore: this.position(tab) } : null;
     if (here && samePath(here.path, path) && tab.doc) {
       // Staying on this page: a load still in flight (to another page) must not land afterwards.
@@ -487,8 +497,8 @@ class TabStore {
     if (here) to.push(here);
   }
 
-  private noteMissingAnchor(tab: Tab, anchor: string | null): void {
-    if (anchor && tab.doc && !tab.doc.result.toc.some((h) => h.id === anchor)) {
+  private noteMissingAnchor(tab: Tab, anchor: PageAnchor | null): void {
+    if (typeof anchor === 'string' && anchor && tab.doc && !tab.doc.result.toc.some((h) => h.id === anchor)) {
       showToast(`The heading “${anchor}” is not on this page. Showing the top of the page.`);
     }
   }
@@ -520,7 +530,7 @@ class TabStore {
   async load(
     tab: Tab,
     path: string,
-    anchor: string | null,
+    anchor: PageAnchor | null,
     wikiRoot: string | null,
     restore: ScrollAnchor | null = null,
   ): Promise<boolean> {

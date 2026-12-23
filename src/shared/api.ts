@@ -114,6 +114,39 @@ export interface WikiGraph {
   readonly incomplete: boolean;
 }
 
+/** A link or image on a page that leads nowhere. */
+export interface PageProblem {
+  readonly kind: 'link' | 'image';
+  /** The link's `href` as written, or the image's path as the page shows it. */
+  readonly ref: string;
+  /** Where it points. */
+  readonly target: string;
+  /** The link's own text and the text around it; empty for an image. */
+  readonly text: string;
+  readonly before: string;
+  readonly after: string;
+}
+
+export interface PageHealth {
+  readonly path: string;
+  /** When the file last changed; null until it has been read. */
+  readonly mtimeMs: number | null;
+  /** Another page links to this one. */
+  readonly linked: boolean;
+  readonly problems: readonly PageProblem[];
+}
+
+/** What needs fixing in a wiki. */
+export interface WikiHealth {
+  readonly pages: readonly PageHealth[];
+  /** Pages are still being read. */
+  readonly indexing: boolean;
+  /** The wiki is larger than the scan or index budgets, so not every link was read. */
+  readonly incomplete: boolean;
+  /** Some files could not be listed, so links to them are not called broken. */
+  readonly unchecked: boolean;
+}
+
 export interface RecentItem {
   readonly path: string;
   readonly kind: 'file' | 'folder';
@@ -150,6 +183,8 @@ export interface Settings {
   readonly reopenTabs: boolean;
   /** Ask GitHub once per launch whether a newer version has been released. Off until the user turns it on. */
   readonly checkForUpdates: boolean;
+  /** Wiki Health marks pages not changed for this many months. 0 marks none. */
+  readonly staleAfterMonths: number;
 }
 
 /** A newer version of the app, found by the new-version check. */
@@ -215,6 +250,7 @@ export type MenuCommand =
   | 'quick-open'
   | 'focus-mode'
   | 'link-map'
+  | 'wiki-health'
   | 'split-view'
   | 'other-pane'
   | 'find'
@@ -302,6 +338,8 @@ export interface LecternApi {
   backlinks(root: string, path: string): Promise<Backlinks>;
   /** Every page of an open wiki and the links between them. */
   wikiGraph(root: string): Promise<WikiGraph>;
+  /** Every page of an open wiki with its broken links, missing images and last change. */
+  wikiHealth(root: string): Promise<WikiHealth>;
   /** The links of the wiki at `root` changed: ask again. */
   onWikiLinks(cb: (root: string) => void): Unsubscribe;
   /** Remember an opened file or wiki for the start screen and quick open. */
@@ -413,6 +451,7 @@ export const IPC = {
   search: 'lectern:search',
   backlinks: 'lectern:backlinks',
   wikiGraph: 'lectern:wiki-graph',
+  wikiHealth: 'lectern:wiki-health',
   wikiLinks: 'lectern:wiki-links',
   noteRecent: 'lectern:note-recent',
   forgetRecent: 'lectern:forget-recent',

@@ -6,6 +6,7 @@
   import DocView from './components/DocView.svelte';
   import FindBar from './components/FindBar.svelte';
   import LinkMap from './components/LinkMap.svelte';
+  import WikiHealth from './components/WikiHealth.svelte';
   import QuickOpen from './components/QuickOpen.svelte';
   import Rail from './components/Rail.svelte';
   import SplitPanes from './components/SplitPanes.svelte';
@@ -17,7 +18,7 @@
   import { renderWikiPage } from './doc';
   import type { Where } from './links';
   import { drawAllDiagrams } from './mermaid';
-  import { tabs, type DocViewHooks, type Tab } from './state/tabs.svelte';
+  import { tabs, type DocViewHooks, type PageAnchor, type Tab } from './state/tabs.svelte';
   import { dismissToast, showToast, ui } from './state/ui.svelte';
   import { wikis, type WikiView } from './state/wikis.svelte';
   import { applyThemeTokens, printTheme, readerForTheme, stepSize } from './theme';
@@ -46,7 +47,8 @@
   /** Quick open: null when closed, else the query it opened with. */
   let quickQuery = $state<string | null>(null);
   let finding = $state(false);
-  let mapOpen = $state(false);
+  /** The whole-wiki view that is up. */
+  let overview = $state<'map' | 'health' | null>(null);
   /** Colour being dragged in the theme panel's picker, shown live before it is saved. */
   let preview = $state<Partial<Record<TokenName, string>>>({});
   /** Focus mode hides the rail and fades the top bar; `peek` reveals the bar when the pointer nears the top. */
@@ -560,7 +562,7 @@
   }
 
   /** Show a page in place, in a background tab, or beside the one being read. */
-  function openPage(path: string, where: Where, anchor: string | null = null, from = tabs.active): void {
+  function openPage(path: string, where: Where, anchor: PageAnchor | null = null, from = tabs.active): void {
     if (where === 'side') void tabs.openBeside(path, anchor);
     else if (where === 'tab' || !from) void tabs.open([{ path, kind: 'file' }], { background: where === 'tab' });
     else void tabs.navigate(from, path, anchor);
@@ -623,15 +625,23 @@
     return tab.side ? `${tabs.title(tab)} | ${tabs.title(tab.side)}` : tabs.title(tab);
   }
 
-  function toggleLinkMap(): void {
-    if (!activeWiki) showToast('Open a folder or wiki to see how its pages link.');
-    else mapOpen = !mapOpen;
+  function toggleOverview(which: 'map' | 'health'): void {
+    if (activeWiki) overview = overview === which ? null : which;
+    else if (which === 'map') showToast('Open a folder or wiki to see how its pages link.');
+    else showToast('Open a folder or wiki to check its pages.');
   }
 
-  // The map belongs to one wiki: it closes when that is no longer the one being read.
+  function closeOverview(): void {
+    overview = null;
+    docView?.focus();
+  }
+
+  // The view belongs to one wiki: it closes when that is no longer the one being read.
+  // Its root is compared by value, since every change to the wiki's files makes a new view of it.
+  const overviewRoot = $derived(activeWiki?.root ?? null);
   $effect(() => {
-    void activeWiki?.root;
-    mapOpen = false;
+    void overviewRoot;
+    overview = null;
   });
 
   async function openInEditor(): Promise<void> {
@@ -719,7 +729,10 @@
         void otherPane();
         break;
       case 'link-map':
-        toggleLinkMap();
+        toggleOverview('map');
+        break;
+      case 'wiki-health':
+        toggleOverview('health');
         break;
       case 'find':
         finding = !finding;
@@ -906,7 +919,8 @@
         if (ui.persisted.pinned.some((p) => p.path === activeWiki.root)) window.lectern.unpin(activeWiki.root);
         else window.lectern.pin({ path: activeWiki.root, title: activeWiki.title });
       }}
-      onLinkMap={toggleLinkMap}
+      onLinkMap={() => toggleOverview('map')}
+      onHealth={() => toggleOverview('health')}
       bookmarks={wikiBookmarks}
       onPathMenu={(path, kind, event) => void showPathMenu(event, { path, kind, wikiRoot: activeWiki?.root ?? null })}
     />
@@ -1024,17 +1038,10 @@
       />
     {/if}
 
-    {#if mapOpen && activeWiki && theme}
-      <LinkMap
-        wiki={activeWiki}
-        currentPath={active?.path ?? null}
-        {theme}
-        onOpen={openPage}
-        onClose={() => {
-          mapOpen = false;
-          docView?.focus();
-        }}
-      />
+    {#if overview === 'map' && activeWiki && theme}
+      <LinkMap wiki={activeWiki} currentPath={active?.path ?? null} {theme} onOpen={openPage} onClose={closeOverview} />
+    {:else if overview === 'health' && activeWiki}
+      <WikiHealth wiki={activeWiki} onOpen={openPage} onClose={closeOverview} />
     {/if}
 
     {#if ui.toast}

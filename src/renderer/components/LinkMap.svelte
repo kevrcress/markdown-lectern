@@ -3,6 +3,7 @@
   import { forceLink, forceManyBody, forceSimulation, forceX, forceY, type Simulation } from 'd3-force';
   import { onMount, untrack } from 'svelte';
   import type { WikiGraph } from '../../shared/api';
+  import { healthPages, markOf, type HealthMark } from '../health';
   import {
     buildMap,
     findPages,
@@ -17,6 +18,7 @@
     type MapView,
   } from '../linkmap';
   import { whereTo, type Where } from '../links';
+  import { ui } from '../state/ui.svelte';
   import { wikis, type WikiView } from '../state/wikis.svelte';
 
   interface Props {
@@ -35,6 +37,8 @@
    * A canvas says nothing to a screen reader or the keyboard, so "Find a page" lists pages as buttons.
    */
 
+  /** Theme colours that read on the page's background in every theme. */
+  const MARK_COLOUR = { broken: 'warn-text', orphan: 'syn-keyword', stale: 'syn-flag' } as const;
   /** Time per frame given to the layout. */
   const LAYOUT_MS = 10;
   const RESULTS = 8;
@@ -47,6 +51,9 @@
   let graph = $state.raw<WikiGraph | null>(null);
   let scope = $state<'wiki' | 'page'>('wiki');
   let query = $state('');
+  /** "Show health": what is wrong with each page, by path. Null while it is off. */
+  let marks = $state.raw<ReadonlyMap<string, HealthMark> | null>(null);
+  let showHealth = $state(false);
   let hover = $state.raw<{ node: MapNode; x: number; y: number } | null>(null);
   let dragging = $state(false);
   let map = $state.raw<MapGraph>({ nodes: [], edges: [] });
@@ -91,6 +98,27 @@
     // Mostly the same pages as before: settle from where they are instead of starting over.
     if (known > next.nodes.length / 2) simulation.alpha(0.3);
     redraw();
+  }
+
+  const MARKS: readonly { readonly mark: HealthMark; readonly label: string }[] = [
+    { mark: 'broken', label: 'Broken links or images' },
+    { mark: 'orphan', label: 'Orphan pages' },
+    { mark: 'stale', label: 'Not changed lately' },
+  ];
+  const marked = $derived(
+    MARKS.map((m) => ({ ...m, count: map.nodes.filter((n) => marks?.get(n.path) === m.mark).length })),
+  );
+
+  /** A page's dot. With health on, each problem has a shape of its own as well as a colour. */
+  function shape(ctx: CanvasRenderingContext2D, mark: HealthMark | null, x: number, y: number, r: number): void {
+    ctx.beginPath();
+    if (mark === 'broken') ctx.rect(x - r, y - r, r * 2, r * 2);
+    else if (mark === 'stale') {
+      ctx.moveTo(x, y - r * 1.2);
+      ctx.lineTo(x + r * 1.15, y + r * 0.8);
+      ctx.lineTo(x - r * 1.15, y + r * 0.8);
+      ctx.closePath();
+    } else ctx.arc(x, y, r, 0, Math.PI * 2);
   }
 
   function redraw(): void {
@@ -163,10 +191,27 @@
     for (const n of map.nodes) {
       if (!visible(n)) continue;
       ctx.globalAlpha = dim(n) ? 0.25 : 1;
-      ctx.fillStyle = n === current || (searching && matched.has(n)) || n === focus ? t.accent : t.muted;
-      ctx.beginPath();
-      ctx.arc(px(n), py(n), radius(n, k), 0, Math.PI * 2);
-      ctx.fill();
+      const mark = marks?.get(n.path) ?? null;
+      const picked = n === current || (searching && matched.has(n)) || n === focus;
+      if (marks) {
+        // At least big enough to tell the shapes apart.
+        const r = Math.max(mark ? 4 : 0, radius(n, k));
+        shape(ctx, mark, px(n), py(n), r);
+        ctx.fillStyle = mark ? t[MARK_COLOUR[mark]] : t.muted;
+        if (!mark) ctx.globalAlpha *= 0.5;
+        if (mark === 'orphan') {
+          ctx.fillStyle = t.bg;
+          ctx.strokeStyle = t[MARK_COLOUR.orphan];
+          ctx.lineWidth = 2.5;
+          ctx.fill();
+          ctx.stroke();
+        } else ctx.fill();
+        ctx.globalAlpha = dim(n) ? 0.25 : 1;
+      } else {
+        shape(ctx, null, px(n), py(n), radius(n, k));
+        ctx.fillStyle = picked ? t.accent : t.muted;
+        ctx.fill();
+      }
       if (n === current) {
         ctx.beginPath();
         ctx.arc(px(n), py(n), radius(n, k) + 3.5, 0, Math.PI * 2);
@@ -330,8 +375,42 @@
     untrack(layOut);
   });
 
+  let healthAt = 0;
+  $effect(() => {
+    if (!showHealth) {
+      marks = null;
+      return;
+    }
+    void wikis.linksVersion;
+    const view = wiki;
+    void view.recent;
+    const months = ui.settings.staleAfterMonths;
+    let old = false;
+    const timer = window.setTimeout(
+      () => {
+        healthAt = Date.now();
+        void window.lectern.wikiHealth(view.root).then((h) => {
+          if (old) return;
+          const found = healthPages(h, view, wikis.firstPage(view), months, Date.now());
+          marks = new Map(
+            found.flatMap((p) => {
+              const mark = markOf(p);
+              return mark ? [[p.path, mark] as const] : [];
+            }),
+          );
+        });
+      },
+      Math.max(0, healthAt + REFRESH_MS - Date.now()),
+    );
+    return () => {
+      old = true;
+      window.clearTimeout(timer);
+    };
+  });
+
   $effect(() => {
     void theme;
+    void marks;
     void query;
     redraw();
   });
@@ -369,6 +448,9 @@
         Around this page
       </button>
     </div>
+    <div class="map-scope">
+      <button class="ibtn" aria-pressed={showHealth} onclick={() => (showHealth = !showHealth)}>Show health</button>
+    </div>
     <button class="ibtn" aria-label="Zoom out" title="Zoom out (−)" onclick={() => zoomBy(0.8)}>−</button>
     <button class="ibtn" aria-label="Zoom in" title="Zoom in (+)" onclick={() => zoomBy(1.25)}>+</button>
     <button class="ibtn" title="Fit to window (0)" onclick={fit}>Fit</button>
@@ -400,6 +482,21 @@
         <p class="map-empty">There are no pages in this folder yet.</p>
       {/if}
     </div>
+    {#if marks}
+      <ul class="map-legend" aria-label="Health">
+        {#each marked as m (m.mark)}
+          <li>
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+              {#if m.mark === 'broken'}<rect x="1.5" y="1.5" width="9" height="9" fill="var(--warn-text)" />
+              {:else if m.mark === 'orphan'}
+                <circle cx="6" cy="6" r="4" fill="none" stroke="var(--syn-keyword)" stroke-width="2.5" />
+              {:else}<path d="M6 1l5 9.5H1z" fill="var(--syn-flag)" />{/if}
+            </svg>
+            {m.label} <span class="count">{m.count}</span>
+          </li>
+        {/each}
+      </ul>
+    {/if}
     <div class="map-find">
       <input
         type="search"

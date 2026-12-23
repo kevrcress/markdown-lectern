@@ -17,6 +17,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '0.15.0',
+    date: '2026-12-23',
+    changes: [
+      'Wiki Health (in the View menu, or the button beside the wiki’s name) lists broken links, missing images, pages nothing leads to, and when each page last changed. Click a problem to go straight to it.',
+      'The link map has a Show health button that marks those pages on the map.',
+    ],
+  },
+  {
     version: '0.14.0',
     date: '2026-12-23',
     changes: [

@@ -15,6 +15,7 @@ const DEFAULT_SETTINGS: Settings = {
   folderReadmeAsPage: true,
   reopenTabs: true,
   checkForUpdates: false,
+  staleAfterMonths: 12,
 };
 const DEFAULT_PERSISTED: PersistedState = {
   theme: 'paper',

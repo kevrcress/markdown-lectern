@@ -1,7 +1,7 @@
 {
   "name": "markdown-lectern",
   "productName": "Markdown Lectern",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "private": true,
   "description": "A read-only Markdown and Azure DevOps wiki viewer.",
   "license": "MIT",

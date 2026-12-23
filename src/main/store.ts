@@ -19,6 +19,7 @@ const DEFAULT_SETTINGS: Settings = {
   folderReadmeAsPage: true,
   reopenTabs: true,
   checkForUpdates: false,
+  staleAfterMonths: 12,
 };
 const DEFAULT_STATE: PersistedState = {
   theme: 'paper',
@@ -97,6 +98,7 @@ function validReader(v: unknown): ReaderPrefs | null {
 function parseSettings(raw: unknown): Settings {
   if (!isRecord(raw)) return DEFAULT_SETTINGS;
   const cmd = raw['editorCommand'];
+  const months = raw['staleAfterMonths'];
   return {
     editorCommand: typeof cmd === 'string' && cmd.trim() !== '' ? cmd.trim() : null,
     loadRemoteImages: raw['loadRemoteImages'] === true,
@@ -104,6 +106,10 @@ function parseSettings(raw: unknown): Settings {
     folderReadmeAsPage: raw['folderReadmeAsPage'] !== false,
     reopenTabs: raw['reopenTabs'] !== false,
     checkForUpdates: raw['checkForUpdates'] === true,
+    staleAfterMonths:
+      typeof months === 'number' && months >= 0 && months <= 1200
+        ? Math.round(months)
+        : DEFAULT_SETTINGS.staleAfterMonths,
   };
 }
 
