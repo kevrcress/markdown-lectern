@@ -2,8 +2,17 @@
  * Click handling for rendered documents. Every link click is intercepted: nothing in a document can
  * navigate the window. External links go to the default browser through the main process.
  */
+
+/** Where a click opens a page: in place, in a new tab (⌘/Ctrl), or beside this one (⌥/Alt). */
+export type Where = 'here' | 'tab' | 'side';
+
+export function whereTo(event: MouseEvent | KeyboardEvent): Where {
+  if (event.metaKey || event.ctrlKey) return 'tab';
+  return event.altKey ? 'side' : 'here';
+}
+
 export interface LinkHandlers {
-  readonly openInternal: (target: string, anchor: string | null, newTab: boolean) => void;
+  readonly openInternal: (target: string, anchor: string | null, where: Where) => void;
   /** A link to a local file that is not a Markdown page. */
   readonly openAttachment: (target: string) => void;
   readonly scrollToAnchor: (anchor: string) => void;
@@ -16,7 +25,6 @@ export function handleDocClick(event: MouseEvent, handlers: LinkHandlers): void 
   if (!link) return;
   event.preventDefault();
   const kind = link.dataset['link'];
-  const newTab = event.metaKey || event.ctrlKey;
   switch (kind) {
     case 'external': {
       const href = link.getAttribute('href');
@@ -30,7 +38,7 @@ export function handleDocClick(event: MouseEvent, handlers: LinkHandlers): void 
     }
     case 'internal': {
       const target = link.dataset['target'];
-      if (target) handlers.openInternal(target, link.dataset['anchor'] ?? null, newTab);
+      if (target) handlers.openInternal(target, link.dataset['anchor'] ?? null, whereTo(event));
       break;
     }
     case 'asset': {

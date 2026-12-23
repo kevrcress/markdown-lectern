@@ -1,6 +1,6 @@
 <script lang="ts">
   import { readerClasses, type ReaderPrefs, type TokenName } from '@lectern/renderer-core/themes';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { MARKDOWN_FILE } from '../shared/api';
   import type { ContextMenuItem, MenuCommand, OpenTarget, SearchResult, ThemeEntry, UpdateInfo } from '../shared/api';
   import DocView from './components/DocView.svelte';
@@ -8,14 +8,16 @@
   import LinkMap from './components/LinkMap.svelte';
   import QuickOpen from './components/QuickOpen.svelte';
   import Rail from './components/Rail.svelte';
+  import SplitPanes from './components/SplitPanes.svelte';
   import StartView from './components/StartView.svelte';
   import ThemePanel from './components/ThemePanel.svelte';
   import TopBar from './components/TopBar.svelte';
   import type { WikiNode } from '@lectern/renderer-core/wiki';
   import { assembleBook, bookEntries, findNode, loadBookPages, MAX_BOOK_PAGES } from './book';
   import { renderWikiPage } from './doc';
+  import type { Where } from './links';
   import { drawAllDiagrams } from './mermaid';
-  import { tabs, type Tab } from './state/tabs.svelte';
+  import { tabs, type DocViewHooks, type Tab } from './state/tabs.svelte';
   import { dismissToast, showToast, ui } from './state/ui.svelte';
   import { wikis, type WikiView } from './state/wikis.svelte';
   import { applyThemeTokens, printTheme, readerForTheme, stepSize } from './theme';
@@ -25,14 +27,21 @@
   const shortcut = (macKeys: string, other: string): string => (mac ? macKeys : other);
   const revealLabel = mac ? 'Reveal in Finder' : platform === 'win32' ? 'Show in File Explorer' : 'Show in Folder';
 
-  let docView: ReturnType<typeof DocView> | undefined = $state();
   let rail: ReturnType<typeof Rail> | undefined = $state();
-  let activeHeading = $state(0);
-  let progress = $state(0);
-  let long = $state(false);
-  let pastFirstScreen = $state(false);
 
+  /** The document views on screen, the second one only in split view, and where each is scrolled to. */
+  type PaneKey = 'main' | 'side';
+  const views = $state<Partial<Record<PaneKey, ReturnType<typeof DocView>>>>({});
+  const scrolled = $state({
+    main: { activeHeading: 0, progress: 0, long: false, pastFirstScreen: false },
+    side: { activeHeading: 0, progress: 0, long: false, pastFirstScreen: false },
+  });
+
+  /** The tab picked in the tab bar, and the page being read in it (one of two in split view). */
+  const current = $derived(tabs.current);
   const active = $derived(tabs.active);
+  const reading = $derived<PaneKey>(current?.side && current.sideFocused ? 'side' : 'main');
+  const docView = $derived(views[reading]);
   const activeWiki = $derived(wikis.get(active?.wikiRoot ?? null));
   /** Quick open: null when closed, else the query it opened with. */
   let quickQuery = $state<string | null>(null);
@@ -46,8 +55,9 @@
   /** Tabs from last time are back, so the main process may be told what is open. */
   let restored = $state(false);
 
-  /** A wiki can carry its own theme; otherwise the global choice applies. */
-  const wikiThemeId = $derived(active?.wikiRoot ? ui.persisted.wikiTheme[active.wikiRoot] : undefined);
+  /** A wiki can carry its own theme; otherwise the global choice applies. In split view the first page's wiki decides. */
+  const themeRoot = $derived(current?.wikiRoot ?? null);
+  const wikiThemeId = $derived(themeRoot ? ui.persisted.wikiTheme[themeRoot] : undefined);
   /** The system is in dark mode (from the main process: the page's own media query does not follow it). */
   let systemDark = $state(false);
   const matchSystem = $derived(ui.persisted.darkTheme !== null);
@@ -69,7 +79,7 @@
       'mdv',
       theme ? `t-${theme.source === 'preset' ? theme.id : 'custom'}` : '',
       mac ? 'os-mac' : 'os-win',
-      `rail-${active?.path && !focusMode ? ui.rail : 'off'}`,
+      `rail-${current?.path && !focusMode ? ui.rail : 'off'}`,
       focusMode ? 'focus' : '',
       focusMode && peek ? 'bar-peek' : '',
       ...(reader ? readerClasses(reader) : []),
@@ -88,7 +98,8 @@
 
   // Remember the reading position once scrolling settles.
   $effect(() => {
-    if (!restored || progress < 0) return;
+    void [scrolled.main.progress, scrolled.side.progress];
+    if (!restored) return;
     const id = tabs.activeId;
     const timer = window.setTimeout(() => {
       if (tabs.activeId === id) tabs.notePlace();
@@ -132,7 +143,7 @@
   /** Pick a theme: for this wiki only when its override is on, else for everything. */
   function pickTheme(id: string): void {
     preview = {};
-    const root = active?.wikiRoot;
+    const root = themeRoot;
     if (root && wikiThemeId !== undefined) void window.lectern.setWikiTheme(root, id);
     else if (matchSystem && systemDark) void window.lectern.setDarkTheme(id);
     else void window.lectern.setTheme(id);
@@ -182,7 +193,7 @@
   }
 
   function toggleWikiOverride(on: boolean): void {
-    const root = active?.wikiRoot;
+    const root = themeRoot;
     if (!root || !theme) return;
     void window.lectern.setWikiTheme(root, on ? theme.id : null);
   }
@@ -209,6 +220,8 @@
 
   // Below 820px the rail is an overlay drawer: a click outside it closes it.
   function onPointerDown(event: PointerEvent): void {
+    // Alt with a click opens a page to the side; it is not a lone Alt.
+    altAlone = false;
     if (ui.rail !== 'on' || !isNarrow()) return;
     const target = event.target instanceof Element ? event.target : null;
     if (target && !target.closest('.rail') && !target.closest('[aria-label="Toggle sidebar"]')) ui.rail = 'auto';
@@ -294,8 +307,8 @@
     const { path, tab } = target;
     const items: ContextMenuItem[] = [];
     if (path) {
-      if (!tab && target.kind === 'file')
-        items.push({ id: 'open-new-tab', label: 'Open in New Tab' }, { separator: true });
+      if (!tab && target.kind === 'file') items.push({ id: 'open-new-tab', label: 'Open in New Tab' });
+      if (target.kind === 'file') items.push({ id: 'open-side', label: 'Open to the Side' }, { separator: true });
       if (target.kind === 'file') {
         const marked = isBookmarked(path);
         const loaded = !tab || (tab.doc !== null && !tab.gone);
@@ -338,6 +351,9 @@
       case 'open-new-tab':
         if (path) void tabs.open([{ path, kind: 'file' }], { background: true });
         break;
+      case 'open-side':
+        if (path) void tabs.openBeside(path);
+        break;
       case 'bookmark':
         if (path) toggleBookmarkFor(path, target.wikiRoot);
         break;
@@ -366,6 +382,17 @@
         if (tab) await closeOtherTabs(tab);
         break;
     }
+  }
+
+  /** The right-click menu for a link to another page. */
+  async function showLinkMenu(from: Tab, target: string, anchor: string | null, event: MouseEvent): Promise<void> {
+    const items: ContextMenuItem[] = [
+      { id: 'here', label: 'Open Link' },
+      { id: 'tab', label: 'Open Link in New Tab' },
+      { id: 'side', label: 'Open Link to the Side' },
+    ];
+    const choice = await window.lectern.contextMenu(items, event.clientX, event.clientY);
+    if (choice === 'here' || choice === 'tab' || choice === 'side') openLink(from, target, anchor, choice);
   }
 
   async function closeOtherTabs(keep: Tab): Promise<void> {
@@ -505,7 +532,8 @@
       ? { path: tab.wikiRoot, kind: 'folder', page: tab.path }
       : { path: tab.path, kind: 'file' };
     window.lectern.detachTab(target, x, y);
-    void tabs.close(tab.id);
+    // The other half of a split tab stays here.
+    void tabs.closePane(tab);
   }
 
   /** Open a linked PDF, image or document in its own app, or say why not. */
@@ -531,17 +559,20 @@
     }
   }
 
-  function onInternal(target: string, anchor: string | null, newTab: boolean): void {
-    const tab = tabs.active;
-    if (!tab) return;
+  /** Show a page in place, in a background tab, or beside the one being read. */
+  function openPage(path: string, where: Where, anchor: string | null = null, from = tabs.active): void {
+    if (where === 'side') void tabs.openBeside(path, anchor);
+    else if (where === 'tab' || !from) void tabs.open([{ path, kind: 'file' }], { background: where === 'tab' });
+    else void tabs.navigate(from, path, anchor);
+  }
+
+  function openLink(from: Tab, target: string, anchor: string | null, where: Where): void {
     // A link that could not be checked beforehand (outside the listed folder) may name any kind of file.
     if (/\.[a-z0-9]{1,8}$/i.test(target) && !MARKDOWN_FILE.test(target)) {
       void openAttachment(target);
       return;
     }
-    // ⌘/Ctrl-click opens the page in a new tab behind the current one.
-    if (newTab) void tabs.open([{ path: target, kind: 'file' }], { background: true });
-    else void tabs.navigate(tab, target, anchor);
+    openPage(target, where, anchor, from);
   }
 
   function loadImages(): void {
@@ -569,17 +600,27 @@
     docView?.focus();
   }
 
-  function onQuickResult(result: SearchResult, newTab: boolean): void {
+  function onQuickResult(result: SearchResult, where: Where): void {
     closeQuick();
-    const tab = tabs.active;
-    if (newTab || !tab) void tabs.open([{ path: result.path, kind: 'file' }], { background: newTab });
-    else void tabs.navigate(tab, result.path, result.anchor ?? null);
+    openPage(result.path, where, result.anchor ?? null);
   }
 
-  function openWikiPage(path: string, newTab: boolean): void {
-    const tab = tabs.active;
-    if (newTab || !tab) void tabs.open([{ path, kind: 'file' }], { background: newTab });
-    else void tabs.navigate(tab, path, null);
+  /** Split view: move to the other pane. */
+  async function otherPane(): Promise<void> {
+    if (!current?.side) return;
+    tabs.focusPane(!current.sideFocused);
+    await tick();
+    docView?.focus();
+  }
+
+  async function closePane(tab: Tab): Promise<void> {
+    const wasSplit = current?.side !== null;
+    await tabs.closePane(tab);
+    if (wasSplit) docView?.focus();
+  }
+
+  function tabLabel(tab: Tab): string {
+    return tab.side ? `${tabs.title(tab)} | ${tabs.title(tab.side)}` : tabs.title(tab);
   }
 
   function toggleLinkMap(): void {
@@ -616,7 +657,8 @@
         tabs.newTab();
         break;
       case 'close-tab':
-        if (tab) void tabs.close(tab.id);
+        // In split view this closes the pane being read, and the tab with its last one.
+        if (tab) void closePane(tab);
         break;
       case 'next-tab':
         void tabs.cycle(1);
@@ -670,6 +712,12 @@
       case 'focus-mode':
         toggleFocus();
         break;
+      case 'split-view':
+        void tabs.toggleSplit().then(() => docView?.focus());
+        break;
+      case 'other-pane':
+        void otherPane();
+        break;
       case 'link-map':
         toggleLinkMap();
         break;
@@ -718,11 +766,12 @@
   }
 
   onMount(() => {
-    tabs.view = {
-      scrollTop: () => docView?.scrollTop() ?? 0,
-      captureAnchor: () => docView?.captureAnchor() ?? { id: null, offset: 0 },
-      afterRender: (opts) => docView?.afterRender(opts),
-    };
+    const hooks = (key: PaneKey): DocViewHooks => ({
+      scrollTop: () => views[key]?.scrollTop() ?? 0,
+      captureAnchor: () => views[key]?.captureAnchor() ?? null,
+      afterRender: (opts) => views[key]?.afterRender(opts),
+    });
+    tabs.views = { main: hooks('main'), side: hooks('side') };
     const offs = [
       window.lectern.onMenu(onMenu),
       window.lectern.onOpenPaths((targets) => void tabs.open(targets)),
@@ -786,20 +835,69 @@
   onmouseup={onMouseUp}
 />
 
+{#snippet docPane(tab: Tab, side: boolean)}
+  {@const key = side ? 'side' : 'main'}
+  {@const at = scrolled[key]}
+  {#if tab.gone}
+    <div class="banner" role="status">
+      <span class="msg">
+        <strong>{tab.path?.split('/').pop()}</strong> was moved or deleted on disk. You are reading the last copy that loaded.
+      </span>
+      <button class="btn" onclick={() => void locate(tab)}>Locate file…</button>
+      <button class="btn" onclick={() => void closePane(tab)}>{current?.side ? 'Close pane' : 'Close tab'}</button>
+    </div>
+  {/if}
+  {#if theme}
+    <DocView
+      bind:this={views[key]}
+      {tab}
+      name={current?.side ? `Document: ${tabs.title(tab)}` : 'Document'}
+      {theme}
+      homeDir={ui.info?.homeDir}
+      wiki={wikis.get(tab.wikiRoot)}
+      onInternal={(target, anchor, where) => openLink(tab, target, anchor, where)}
+      onAttachment={(target) => void openAttachment(target)}
+      onOpenPage={(path, where) => openPage(path, where, null, tab)}
+      onLinkMenu={(target, anchor, event) => void showLinkMenu(tab, target, anchor, event)}
+      onLoadImages={loadImages}
+      onSearch={(q) => openQuick(q)}
+      bind:activeHeading={scrolled[key].activeHeading}
+      bind:progress={scrolled[key].progress}
+      bind:long={scrolled[key].long}
+      bind:pastFirstScreen={scrolled[key].pastFirstScreen}
+    />
+  {/if}
+  {#if at.pastFirstScreen && at.long && tab.doc}
+    <button class="btn totop" onclick={() => views[key]?.toTop()}>
+      <svg
+        width="12"
+        height="12"
+        viewBox="0 0 12 12"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        aria-hidden="true"
+      >
+        <path d="M6 10V2M2.5 5.5 6 2l3.5 3.5" />
+      </svg>Back to top
+    </button>
+  {/if}
+{/snippet}
+
 <div class={rootClass}>
-  {#if active?.path}
+  {#if current?.path}
     <Rail
       bind:this={rail}
       {outline}
-      active={activeHeading}
-      hasDocument={Boolean(active.doc)}
+      active={scrolled[reading].activeHeading}
+      hasDocument={Boolean(active?.doc)}
       wiki={activeWiki}
-      currentPath={active.path}
+      currentPath={active?.path ?? current.path}
       {platform}
       {shortcut}
       onGo={(i) => docView?.goToHeading(i)}
       onJump={() => openQuick()}
-      onOpenPage={openWikiPage}
+      onOpenPage={openPage}
       onAttachment={(target) => void openAttachment(target)}
       onToggleNode={(id) => activeWiki && wikis.toggle(activeWiki, id)}
       pinned={Boolean(activeWiki && ui.persisted.pinned.some((p) => p.path === activeWiki.root))}
@@ -818,7 +916,7 @@
     <TopBar
       tabs={tabs.tabs}
       activeId={tabs.activeId}
-      label={(t) => tabs.title(t)}
+      label={tabLabel}
       {platform}
       themeName={theme?.name ?? 'Paper'}
       maximized={ui.maximized}
@@ -841,11 +939,14 @@
       onTabMenu={(tab, event) =>
         void showPathMenu(event, { path: tab.path, kind: 'file', wikiRoot: tab.wikiRoot, tab })}
     />
-    {#if long && active?.doc}
-      <div class="progress" aria-hidden="true"><span style:width="{Math.round(progress * 100)}%"></span></div>
+    {#if scrolled[reading].long && active?.doc}
+      <div class="progress" aria-hidden="true">
+        <span style:width="{Math.round(scrolled[reading].progress * 100)}%"></span>
+      </div>
     {/if}
     {#if finding && active?.doc}
       <FindBar
+        root={docView?.content() ?? null}
         docKey={active.doc.result.html}
         onClose={() => {
           finding = false;
@@ -853,34 +954,16 @@
         }}
       />
     {/if}
-    {#if active?.gone}
-      <div class="banner" role="status">
-        <span class="msg">
-          <strong>{active.path?.split('/').pop()}</strong> was moved or deleted on disk. You are reading the last copy that
-          loaded.
-        </span>
-        <button class="btn" onclick={() => void locate(active)}>Locate file…</button>
-        <button class="btn" onclick={() => void tabs.close(active.id)}>Close tab</button>
-      </div>
-    {/if}
 
     <div class="work">
-      {#if active?.path && theme}
-        <DocView
-          bind:this={docView}
-          tab={active}
-          {theme}
-          homeDir={ui.info?.homeDir}
-          wiki={activeWiki}
-          {onInternal}
-          onAttachment={(target) => void openAttachment(target)}
-          onOpenPage={openWikiPage}
-          onLoadImages={loadImages}
-          onSearch={(q) => openQuick(q)}
-          bind:activeHeading
-          bind:progress
-          bind:long
-          bind:pastFirstScreen
+      {#if current?.path && theme}
+        <SplitPanes
+          tab={current}
+          label={(t) => tabs.title(t)}
+          page={docPane}
+          onFocusPane={(side) => tabs.focusPane(side)}
+          onClosePane={(t) => void closePane(t)}
+          onShare={(share) => (current.share = share)}
         />
       {:else}
         <StartView
@@ -902,7 +985,7 @@
           themes={ui.themes}
           current={theme}
           {reader}
-          wikiTitle={activeWiki?.title ?? null}
+          wikiTitle={wikis.get(themeRoot)?.title ?? null}
           wikiOverride={wikiThemeId !== undefined}
           onPick={pickTheme}
           {matchSystem}
@@ -946,7 +1029,7 @@
         wiki={activeWiki}
         currentPath={active?.path ?? null}
         {theme}
-        onOpen={openWikiPage}
+        onOpen={openPage}
         onClose={() => {
           mapOpen = false;
           docView?.focus();
@@ -969,21 +1052,6 @@
           </button>
         {/if}
       </div>
-    {/if}
-    {#if pastFirstScreen && long && active?.doc}
-      <button class="btn totop" onclick={() => docView?.toTop()}>
-        <svg
-          width="12"
-          height="12"
-          viewBox="0 0 12 12"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.5"
-          aria-hidden="true"
-        >
-          <path d="M6 10V2M2.5 5.5 6 2l3.5 3.5" />
-        </svg>Back to top
-      </button>
     {/if}
   </div>
 </div>

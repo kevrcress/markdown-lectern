@@ -17,6 +17,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '0.13.0',
+    date: '2026-12-23',
+    changes: [
+      'Read two pages side by side: ⌥-click (Alt-click on Windows) a link or a page in the sidebar, or right-click it and choose Open to the Side. Drag the line between the pages to resize them.',
+      'View › Split View shows the page you are reading twice, to compare two parts of it. Split tabs come back when you reopen Lectern.',
+      'Right-click a link to another page to open it here, in a new tab or to the side.',
+    ],
+  },
+  {
     version: '0.12.0',
     date: '2026-12-23',
     changes: [

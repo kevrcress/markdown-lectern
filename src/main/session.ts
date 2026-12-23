@@ -1,4 +1,4 @@
-import { MARKDOWN_FILE, type ScrollAnchor, type SessionTab, type WindowSession } from '../shared/api';
+import { MARKDOWN_FILE, type ScrollAnchor, type SessionPage, type SessionTab, type WindowSession } from '../shared/api';
 import { acceptTargets } from './files';
 import { grantedRealPath } from './grants';
 import { readJson, writeJson } from './store';
@@ -23,7 +23,7 @@ function parsePlace(raw: unknown): ScrollAnchor | null {
   return typeof offset === 'number' && Number.isFinite(offset) ? { id, offset } : null;
 }
 
-function parseTab(raw: unknown): SessionTab | null {
+function parsePage(raw: unknown): SessionPage | null {
   if (raw === null || typeof raw !== 'object') return null;
   const { path, wikiRoot, title, place } = raw as Record<string, unknown>;
   if (typeof path !== 'string' || path.length === 0 || path.length > 4096 || !MARKDOWN_FILE.test(path)) return null;
@@ -35,6 +35,26 @@ function parseTab(raw: unknown): SessionTab | null {
     title: typeof title === 'string' ? title.slice(0, MAX_TITLE) : '',
     place: parsePlace(place),
   };
+}
+
+/** A tab, with the page beside it if it was split. When only one of the two is well formed, the tab is that page. */
+function parseTab(raw: unknown): SessionTab | null {
+  const page = parsePage(raw);
+  const beside: unknown = raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>)['side'] : null;
+  const side = parsePage(beside);
+  if (!page || !side) return page ?? side;
+  const { focused, share } = beside as Record<string, unknown>;
+  const kept = typeof share === 'number' && Number.isFinite(share) ? Math.min(0.8, Math.max(0.2, share)) : 0.5;
+  return { ...page, side: { ...side, focused: focused === true, share: kept } };
+}
+
+/** The session with only the pages `ok` accepts; the active tab stays the same one. */
+function keepPages(session: WindowSession, ok: (page: SessionPage) => boolean): WindowSession {
+  const tabs = session.tabs.map((t) => {
+    const side = t.side && ok(t.side) ? t.side : undefined;
+    return ok(t) ? { ...t, side } : (side ?? null);
+  });
+  return parseSession({ ...session, tabs }) ?? { tabs: [], active: -1 };
 }
 
 /** A well-formed session, or null. Malformed tabs are dropped and the active tab stays the same one. */
@@ -58,9 +78,10 @@ export function parseSession(raw: unknown): WindowSession | null {
  * real path to check.
  */
 export function grantedSession(session: WindowSession): WindowSession {
-  const ok = (t: SessionTab): boolean =>
-    grantedRealPath(t.path) !== null && (t.wikiRoot === null || grantedRealPath(t.wikiRoot) !== null);
-  return parseSession({ ...session, tabs: session.tabs.map((t) => (ok(t) ? t : null)) }) ?? { tabs: [], active: -1 };
+  return keepPages(
+    session,
+    (p) => grantedRealPath(p.path) !== null && (p.wikiRoot === null || grantedRealPath(p.wikiRoot) !== null),
+  );
 }
 
 let saved = '';
@@ -89,12 +110,9 @@ export async function loadSessions(): Promise<WindowSession[]> {
     .map(parseSession)
     .filter((s) => s !== null);
   // Reopening a tab opens what the user opened: the wiki's folder, or the single file.
-  const opened = (t: SessionTab): string => t.wikiRoot ?? t.path;
-  const targets = [...new Set(windows.flatMap((w) => w.tabs.map(opened)))];
+  const opened = (p: SessionPage): string => p.wikiRoot ?? p.path;
+  const pages = windows.flatMap((w) => w.tabs.flatMap((t) => (t.side ? [t, t.side] : [t])));
+  const targets = [...new Set(pages.map(opened))];
   const found = new Set((await Promise.all(targets.map(async (t) => ((await accept(t)) ? [t] : [])))).flat());
-  return windows
-    .map((w) => parseSession({ ...w, tabs: w.tabs.map((t) => (found.has(opened(t)) ? t : null)) }))
-    .filter((s) => s !== null)
-    .map(grantedSession)
-    .filter((s) => s.tabs.length > 0);
+  return windows.map((w) => grantedSession(keepPages(w, (p) => found.has(opened(p))))).filter((s) => s.tabs.length > 0);
 }

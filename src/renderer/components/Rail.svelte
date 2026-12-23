@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { TocEntry } from '@lectern/renderer-core';
-  import { handleDocClick } from '../links';
+  import { handleDocClick, whereTo, type Where } from '../links';
   import { wikis } from '../state/wikis.svelte';
   import { timeAgo } from '../time';
   import type { WikiView } from '../state/wikis.svelte';
@@ -17,7 +17,7 @@
     shortcut: (mac: string, other: string) => string;
     onGo: (index: number) => void;
     onJump: () => void;
-    onOpenPage: (absPath: string, newTab: boolean) => void;
+    onOpenPage: (absPath: string, where: Where) => void;
     /** A sidebar link to a local file that is not a page. */
     onAttachment: (target: string) => void;
     onToggleNode: (id: string) => void;
@@ -75,7 +75,7 @@
   /** Links in a GitHub wiki's `_Sidebar` open pages like the tree does; anything else is handled as in a page. */
   function onSidebarClick(event: MouseEvent): void {
     handleDocClick(event, {
-      openInternal: (target, _anchor, newTab) => onOpenPage(target, newTab),
+      openInternal: (target, _anchor, where) => onOpenPage(target, where),
       openAttachment: onAttachment,
       scrollToAnchor: () => {},
       broken: () => {},
@@ -199,7 +199,7 @@
           <button
             class="row-label"
             aria-current={b.path === currentPath ? 'page' : undefined}
-            onclick={(e) => onOpenPage(b.path, e.metaKey || e.ctrlKey)}
+            onclick={(e) => onOpenPage(b.path, whereTo(e))}
           >
             {b.title}
           </button>
@@ -231,7 +231,7 @@
               class="row-label"
               title={wiki.index.crumbs(rel).join(' / ')}
               aria-current={r.path === currentPath ? 'page' : undefined}
-              onclick={(e) => onOpenPage(r.path, e.metaKey || e.ctrlKey)}
+              onclick={(e) => onOpenPage(r.path, whereTo(e))}
             >
               {wikis.pageTitle(wiki, r.path)}
             </button>

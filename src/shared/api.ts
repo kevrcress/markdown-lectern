@@ -215,6 +215,8 @@ export type MenuCommand =
   | 'quick-open'
   | 'focus-mode'
   | 'link-map'
+  | 'split-view'
+  | 'other-pane'
   | 'find'
   | 'print'
   | 'export-pdf'
@@ -234,14 +236,24 @@ export interface ScrollAnchor {
   readonly offset: number;
 }
 
-/** An open tab, remembered so a window can be brought back. */
-export interface SessionTab {
+/** A page that was open, remembered so a window can be brought back. */
+export interface SessionPage {
   readonly path: string;
   /** The tab's wiki, or null for a single file. */
   readonly wikiRoot: string | null;
   readonly title: string;
   /** Where the reader was, or null for the top of the page. */
   readonly place: ScrollAnchor | null;
+}
+
+/** An open tab: a page, and in split view the one beside it. */
+export interface SessionTab extends SessionPage {
+  readonly side?: SessionPage & {
+    /** The reader was in the side pane. */
+    readonly focused: boolean;
+    /** The first pane's share of the space, 0 to 1. */
+    readonly share: number;
+  };
 }
 
 export interface WindowSession {

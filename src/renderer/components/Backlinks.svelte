@@ -1,13 +1,15 @@
 <script lang="ts">
   import type { Backlinks } from '../../shared/api';
+  import { whereTo, type Where } from '../links';
   import { wikis, type WikiView } from '../state/wikis.svelte';
 
   interface Props {
     wiki: WikiView;
     path: string;
-    onOpen: (path: string, newTab: boolean) => void;
+    onOpen: (path: string, where: Where) => void;
   }
 
+  const headingId = $props.id();
   let { wiki, path, onOpen }: Props = $props();
 
   /** Pages listed before "Show all", and links quoted per page. */
@@ -43,12 +45,12 @@
 </script>
 
 {#if pages.length > 0}
-  <section class="backlinks" aria-labelledby="backlinks-h">
-    <h2 id="backlinks-h">Linked from <span class="count">{pages.length}</span></h2>
+  <section class="backlinks" aria-labelledby={headingId}>
+    <h2 id={headingId}>Linked from <span class="count">{pages.length}</span></h2>
     <ul>
       {#each shown as p (p.path)}
         <li>
-          <button class="backlink" onclick={(e) => onOpen(p.path, e.metaKey || e.ctrlKey)}>
+          <button class="backlink" onclick={(e) => onOpen(p.path, whereTo(e))}>
             <span class="backlink-title">
               {wikis.pageTitle(wiki, p.path)}
               {#if where(p.path)}<span class="backlink-where">{where(p.path)}</span>{/if}

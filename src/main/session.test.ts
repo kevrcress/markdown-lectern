@@ -47,4 +47,31 @@ describe('window sessions', () => {
     expect(session.tabs.map((t) => t.path)).toEqual([a]);
     expect(session.active).toBe(0);
   });
+
+  it('keeps the page beside a tab, with the divider within its limits', () => {
+    const split = (side: unknown): unknown => parseSession({ tabs: [{ ...tab('/a.md'), side }], active: 0 })?.tabs[0];
+    expect(split({ ...tab('/b.md'), focused: true, share: 0.3 })).toEqual({
+      ...tab('/a.md'),
+      side: { ...tab('/b.md'), focused: true, share: 0.3 },
+    });
+    expect(split({ ...tab('/b.md'), share: 7 })).toMatchObject({ side: { focused: false, share: 0.8 } });
+    expect(split({ ...tab('/b.md'), share: 'x' })).toMatchObject({ side: { share: 0.5 } });
+    expect(split({ path: '/b.exe' })).toEqual(tab('/a.md'));
+    expect(split(null)).toEqual(tab('/a.md'));
+  });
+
+  it('keeps the half of a split tab that is still there', () => {
+    const open = mkdtempSync(path.join(tmpdir(), 'lectern-session-split-'));
+    const a = path.join(open, 'a.md');
+    const gone = path.join(open, 'gone.md');
+    writeFileSync(a, '# A\n');
+    grantRoot(open);
+    const side = (p: string): object => ({ side: { ...tab(p), focused: true, share: 0.5 } });
+    const session = grantedSession({
+      tabs: [{ ...tab(a), ...side(gone) }, { ...tab(gone), ...side(a) }, { ...tab(gone), ...side(gone) }, tab(a)],
+      active: 3,
+    });
+    expect(session.tabs).toEqual([tab(a), tab(a), tab(a)]);
+    expect(session.active).toBe(2);
+  });
 });

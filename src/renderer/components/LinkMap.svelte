@@ -16,13 +16,14 @@
     type MapNode,
     type MapView,
   } from '../linkmap';
+  import { whereTo, type Where } from '../links';
   import { wikis, type WikiView } from '../state/wikis.svelte';
 
   interface Props {
     wiki: WikiView;
     currentPath: string | null;
     theme: Theme;
-    onOpen: (path: string, newTab: boolean) => void;
+    onOpen: (path: string, where: Where) => void;
     onClose: () => void;
   }
 
@@ -225,10 +226,10 @@
     move({ x: stage.clientWidth / 2 - node.x * k, y: stage.clientHeight / 2 - node.y * k, k });
   }
 
-  function open(path: string, newTab: boolean): void {
-    onOpen(path, newTab);
+  function open(path: string, where: Where): void {
+    onOpen(path, where);
     // A background tab leaves the map up, to open more.
-    if (!newTab) dialog?.close();
+    if (where !== 'tab') dialog?.close();
   }
 
   function at(event: MouseEvent): { x: number; y: number } {
@@ -265,7 +266,7 @@
     if (!clicked) return;
     const p = at(event);
     const node = nodeAt(map.nodes, view, p.x, p.y);
-    if (node) open(node.path, event.metaKey || event.ctrlKey);
+    if (node) open(node.path, whereTo(event));
   }
 
   function onWheel(event: WheelEvent): void {
@@ -300,7 +301,7 @@
     const first = results[0];
     if (event.key !== 'Enter' || event.isComposing || !first) return;
     event.preventDefault();
-    open(first.path, event.metaKey || event.ctrlKey);
+    open(first.path, whereTo(event));
   }
 
   // Fetch the map, and again as links change.
@@ -415,7 +416,7 @@
               <button
                 onfocus={() => centre(n)}
                 onpointerenter={() => centre(n)}
-                onclick={(e) => open(n.path, e.metaKey || e.ctrlKey)}
+                onclick={(e) => open(n.path, whereTo(e))}
               >
                 {n.title}
               </button>
