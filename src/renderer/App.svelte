@@ -698,6 +698,7 @@
       window.lectern.onMenu(onMenu),
       window.lectern.onOpenPaths((targets) => void tabs.open(targets)),
       window.lectern.onWikiUpdate((snapshot) => void tabs.handleWikiUpdate(snapshot)),
+      window.lectern.onWikiRecent((recent) => wikis.setRecent(recent)),
       window.lectern.onFsEvent((e) => void tabs.handleFsEvent(e)),
       window.lectern.onThemes((themes) => {
         ui.themes = themes;

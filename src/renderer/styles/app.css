@@ -491,6 +491,31 @@ body {
 .rail-bookmarks .row svg {
   color: var(--accent);
 }
+.rail .rail-fold {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+}
+.rail-fold svg {
+  color: var(--muted);
+}
+.rail-recent .row-when {
+  flex: none;
+  margin-left: auto;
+  padding-left: 6px;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
 .bookmark-group + .bookmark-group {
   margin-top: 10px;
 }

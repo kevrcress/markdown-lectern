@@ -8,7 +8,7 @@ import {
   WikiIndex,
   type WikiNode,
 } from '@lectern/renderer-core/wiki';
-import type { WikiSnapshot } from '../../shared/api';
+import type { WikiRecent, WikiSnapshot } from '../../shared/api';
 import { wikiContext } from '../doc';
 import { ui } from './ui.svelte';
 
@@ -28,11 +28,18 @@ export interface WikiView {
   readonly github: boolean;
   /** Rendered `_Sidebar` (shown above the page tree) and `_Footer` (under every page) of a GitHub wiki. */
   chrome: { sidebar: string | null; footer: string | null };
+  /** The most recently changed pages, newest first. */
+  recent: WikiRecent['pages'];
   /** The listing this view was built from, to rebuild it when a setting changes. */
   readonly snapshot: WikiSnapshot;
 }
 
-function build(snapshot: WikiSnapshot, expanded: string[], chrome: WikiView['chrome']): WikiView {
+function build(
+  snapshot: WikiSnapshot,
+  expanded: string[],
+  chrome: WikiView['chrome'],
+  recent: WikiView['recent'] = [],
+): WikiView {
   const files = snapshot.listing.filter((e) => e.kind === 'file').map((e) => e.path);
   const github = isGitHubWiki(files);
   const readmeAsPage = ui.settings.folderReadmeAsPage;
@@ -50,6 +57,7 @@ function build(snapshot: WikiSnapshot, expanded: string[], chrome: WikiView['chr
     expanded,
     github,
     chrome: github ? chrome : { sidebar: null, footer: null },
+    recent,
     snapshot,
   };
 }
@@ -116,13 +124,19 @@ class WikiStore {
     const i = this.views.findIndex((v) => sameRoot(v.root, snapshot.root));
     const current = this.views[i];
     if (!current) return undefined;
-    this.views[i] = build(snapshot, current.expanded, current.chrome);
+    this.views[i] = build(snapshot, current.expanded, current.chrome, current.recent);
     return this.views[i];
   }
 
   /** Rebuild every open wiki from its last listing, for a setting that changes the tree or link rules. */
   rebuildAll(): void {
-    this.views = this.views.map((v) => build(v.snapshot, v.expanded, v.chrome));
+    this.views = this.views.map((v) => build(v.snapshot, v.expanded, v.chrome, v.recent));
+  }
+
+  /** The main process's list of recently changed pages. */
+  setRecent(recent: WikiRecent): void {
+    const view = this.get(recent.root);
+    if (view) view.recent = recent.pages;
   }
 
   /** Whether `path` is the `_Sidebar` or `_Footer` file of a GitHub wiki open in this window. */

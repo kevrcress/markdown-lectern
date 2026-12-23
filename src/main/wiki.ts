@@ -106,6 +106,9 @@ interface Wiki {
   readonly indexedSizes: Map<string, number>;
   /** True when a page budget was hit, so search does not cover every page. */
   indexIncomplete: boolean;
+  /** Last change time of every listed page, for "Recently changed". */
+  readonly mtimes: Map<string, number>;
+  recentTimer: NodeJS.Timeout | null;
 }
 
 const wikis = new Map<string, Wiki>();
@@ -213,6 +216,27 @@ async function readOrder(root: string, file: string, budget: number): Promise<st
   }
 }
 
+/** How many recently changed pages a window is told about. */
+const RECENT_PAGES = 10;
+
+/** Tell every window showing this wiki its newest pages, once changes settle. */
+function scheduleRecent(wiki: Wiki): void {
+  if (wiki.recentTimer) clearTimeout(wiki.recentTimer);
+  wiki.recentTimer = setTimeout(() => {
+    wiki.recentTimer = null;
+    const pages = [...wiki.mtimes]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, RECENT_PAGES)
+      .map(([rel, mtimeMs]) => ({ path: `${wiki.root}/${rel}`, mtimeMs }));
+    send(wiki, IPC.wikiRecent, { root: wiki.root, pages });
+  }, DEBOUNCE_MS);
+}
+
+/** A page is gone or no longer shown: drop its change time. */
+function forgetTime(wiki: Wiki, rel: string): void {
+  if (wiki.mtimes.delete(rel)) scheduleRecent(wiki);
+}
+
 function forget(wiki: Wiki, rel: string): void {
   wiki.search.remove(rel);
   wiki.indexedBytes -= wiki.indexedSizes.get(rel) ?? 0;
@@ -226,6 +250,7 @@ async function indexPage(wiki: Wiki, rel: string): Promise<void> {
   // GitHub wiki chrome is not a page: kept out of search as it is out of the tree.
   if (!wiki.snapshot.showHidden && isGitHubWikiChrome(rel)) {
     forget(wiki, rel);
+    forgetTime(wiki, rel);
     return;
   }
   // The canonical target must stay inside the wiki: a symlinked page pointing elsewhere is neither read
@@ -233,11 +258,16 @@ async function indexPage(wiki: Wiki, rel: string): Promise<void> {
   const real = within(wiki.root, path.join(wiki.root, rel));
   if (real === null) {
     forget(wiki, rel);
+    forgetTime(wiki, rel);
     return;
   }
   try {
     const info = await stat(real);
     if (!current()) return;
+    if (info.isFile() && wiki.mtimes.get(rel) !== info.mtimeMs) {
+      wiki.mtimes.set(rel, info.mtimeMs);
+      scheduleRecent(wiki);
+    }
     // From here to the reservation there is no await, so concurrent pages cannot overshoot the budgets.
     const already = wiki.indexedSizes.get(rel) ?? 0;
     const overBudget =
@@ -257,7 +287,10 @@ async function indexPage(wiki: Wiki, rel: string): Promise<void> {
     wiki.search.upsert(rel, text);
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT') console.warn(`[wiki] could not index ${rel}:`, err);
-    if (current()) forget(wiki, rel);
+    if (current()) {
+      forget(wiki, rel);
+      forgetTime(wiki, rel);
+    }
   }
 }
 
@@ -327,6 +360,7 @@ function onDiskEvent(wiki: Wiki, eventName: string, absPath: string): void {
   } else if (eventName === 'unlink') {
     wiki.indexSeq.set(rel, (wiki.indexSeq.get(rel) ?? 0) + 1);
     forget(wiki, rel);
+    forgetTime(wiki, rel);
     scheduleRescan(wiki);
     scheduleFileEvent(wiki, rel, 'unlink');
   }
@@ -348,6 +382,7 @@ function subscribe(wiki: Wiki, contents: WebContents): void {
 function release(wiki: Wiki): void {
   if (wiki.subscribers.size > 0) return;
   if (wiki.rescanTimer) clearTimeout(wiki.rescanTimer);
+  if (wiki.recentTimer) clearTimeout(wiki.recentTimer);
   for (const t of wiki.fileTimers.values()) clearTimeout(t.timer);
   void wiki.watcher?.close();
   wikis.delete(wiki.root);
@@ -380,6 +415,8 @@ async function createWiki(root: string): Promise<Wiki | null> {
     indexedBytes: 0,
     indexedSizes: new Map(),
     indexIncomplete: false,
+    mtimes: new Map(),
+    recentTimer: null,
   };
   wiki.watcher = watchFolder(wiki);
   wikis.set(root, wiki);
@@ -420,6 +457,7 @@ export async function setShowHiddenFolders(on: boolean): Promise<void> {
             forget(wiki, rel);
           }
         }
+        for (const rel of [...wiki.mtimes.keys()]) if (!pages.has(rel)) forgetTime(wiki, rel);
         wiki.indexIncomplete = false;
         send(wiki, IPC.wikiUpdate, wiki.snapshot);
         void indexAll(wiki);
@@ -443,6 +481,8 @@ export async function openWiki(contents: WebContents, raw: unknown): Promise<Wik
   }
   if (!wiki || contents.isDestroyed()) return null;
   subscribe(wiki, contents);
+  // A window joining a wiki another window has open gets the list too.
+  scheduleRecent(wiki);
   return wiki.snapshot;
 }
 

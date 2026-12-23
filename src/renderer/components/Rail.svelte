@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { TocEntry } from '@lectern/renderer-core';
   import { handleDocClick } from '../links';
+  import { wikis } from '../state/wikis.svelte';
+  import { timeAgo } from '../time';
   import type { WikiView } from '../state/wikis.svelte';
   import WikiTree from './WikiTree.svelte';
 
@@ -47,6 +49,15 @@
   }: Props = $props();
 
   let tree: HTMLElement | undefined = $state();
+  /** "Recently changed" shows this many pages; the section can be folded away. */
+  const RECENT_SHOWN = 5;
+  let recentOpen = $state(true);
+  let now = $state(Date.now());
+  $effect(() => {
+    const timer = window.setInterval(() => (now = Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  });
+  const recent = $derived(wiki ? wiki.recent.slice(0, RECENT_SHOWN) : []);
   let menuButton: HTMLButtonElement | undefined = $state();
 
   const currentRel = $derived(wiki && currentPath ? wiki.index.rel(currentPath) : null);
@@ -180,7 +191,41 @@
       {/each}
     </nav>
   {/if}
-  {#if wiki && (bookmarks.length > 0 || wiki.chrome.sidebar)}
+  {#if wiki && recent.length > 0}
+    <nav class="rail-bookmarks rail-recent" aria-label="Recently changed">
+      <button class="rail-label rail-fold" aria-expanded={recentOpen} onclick={() => (recentOpen = !recentOpen)}>
+        <svg width="8" height="8" viewBox="0 0 8 8" fill="currentColor" aria-hidden="true">
+          <path d={recentOpen ? 'M0 2h8L4 7z' : 'M2 0v8l5-4z'} />
+        </svg>
+        Recently changed
+      </button>
+      {#if recentOpen}
+        {#each recent as r (r.path)}
+          {@const rel = wiki.index.rel(r.path) ?? r.path}
+          <div
+            class="row"
+            class:cur={r.path === currentPath}
+            role="none"
+            oncontextmenu={(e) => {
+              e.preventDefault();
+              onPathMenu(r.path, 'file', e);
+            }}
+          >
+            <button
+              class="row-label"
+              title={wiki.index.crumbs(rel).join(' / ')}
+              aria-current={r.path === currentPath ? 'page' : undefined}
+              onclick={(e) => onOpenPage(r.path, e.metaKey || e.ctrlKey)}
+            >
+              {wikis.pageTitle(wiki, r.path)}
+            </button>
+            <span class="row-when">{timeAgo(r.mtimeMs, now)}</span>
+          </div>
+        {/each}
+      {/if}
+    </nav>
+  {/if}
+  {#if wiki && (bookmarks.length > 0 || recent.length > 0 || wiki.chrome.sidebar)}
     <div class="rail-label">Pages</div>
   {/if}
   <nav class="tree" aria-label={wiki ? 'Pages and headings' : 'Headings'} bind:this={tree}>

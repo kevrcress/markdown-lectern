@@ -45,6 +45,12 @@ export interface OpenTarget {
 }
 
 /** Everything the renderer needs to show a wiki: its listing (for the tree and link checks) and `.order` files. */
+/** A wiki's most recently changed pages, newest first. */
+export interface WikiRecent {
+  readonly root: string;
+  readonly pages: readonly { readonly path: string; readonly mtimeMs: number }[];
+}
+
 export interface WikiSnapshot {
   /** Absolute root, forward slashes. */
   readonly root: string;
@@ -243,6 +249,8 @@ export interface LecternApi {
   wikiClose(root: string): void;
   /** The wiki's tree changed on disk (pages or `.order` files added, removed or renamed). */
   onWikiUpdate(cb: (snapshot: WikiSnapshot) => void): Unsubscribe;
+  /** A wiki's most recently changed pages, sent as pages change. */
+  onWikiRecent(cb: (recent: WikiRecent) => void): Unsubscribe;
   /** Quick-open search across a wiki's pages, headings and text. */
   search(root: string, query: string): Promise<SearchResponse>;
   /** Remember an opened file or wiki for the start screen and quick open. */
@@ -345,6 +353,7 @@ export const IPC = {
   wikiOpen: 'lectern:wiki-open',
   wikiClose: 'lectern:wiki-close',
   wikiUpdate: 'lectern:wiki-update',
+  wikiRecent: 'lectern:wiki-recent',
   search: 'lectern:search',
   noteRecent: 'lectern:note-recent',
   forgetRecent: 'lectern:forget-recent',

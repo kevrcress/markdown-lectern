@@ -9,6 +9,7 @@ import {
   type PersistedState,
   type Settings,
   type ThemeEntry,
+  type WikiRecent,
   type WikiSnapshot,
   type Unsubscribe,
 } from '../shared/api';
@@ -44,6 +45,7 @@ const api: LecternApi = {
   wikiOpen: (root) => ipcRenderer.invoke(IPC.wikiOpen, root),
   wikiClose: (root) => ipcRenderer.send(IPC.wikiClose, root),
   onWikiUpdate: (cb) => subscribe<WikiSnapshot>(IPC.wikiUpdate, cb),
+  onWikiRecent: (cb) => subscribe<WikiRecent>(IPC.wikiRecent, cb),
   search: (root, query) => ipcRenderer.invoke(IPC.search, root, query),
   noteRecent: (item) => ipcRenderer.send(IPC.noteRecent, item),
   forgetRecent: (path) => ipcRenderer.send(IPC.forgetRecent, path),
