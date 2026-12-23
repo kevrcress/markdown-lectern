@@ -1097,6 +1097,7 @@
 /* In a narrow window the buttons go on to a second row. */
 .health .zoom-bar,
 .link-map .zoom-bar {
+  box-sizing: border-box;
   height: auto;
   min-height: 44px;
   flex-wrap: wrap;

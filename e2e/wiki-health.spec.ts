@@ -142,7 +142,10 @@ test('the way back is a button that can be clicked, clear of the window’s own 
     const back = view.getByRole('button', { name: 'Back to page' });
     await expect(back).toBeVisible();
     // The Mac's window buttons take up the first 68px or so.
-    if (process.platform === 'darwin') expect((await back.boundingBox())?.x).toBeGreaterThan(72);
+    const box = await back.boundingBox();
+    if (process.platform === 'darwin') expect(box?.x).toBeGreaterThan(72);
+    // Level with them: their middle is 20px down.
+    expect(Math.abs((box?.y ?? 0) + (box?.height ?? 0) / 2 - 20)).toBeLessThanOrEqual(3);
     // A spot that drags the window never gets the click, which a test's own clicks would not show.
     const regions = await view
       .locator('.zoom-bar button')
