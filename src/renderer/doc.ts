@@ -2,7 +2,9 @@ import {
   defaultResolveImage,
   defaultResolveLink,
   paths,
+  previewSource,
   render,
+  renderPreview,
   type BlockInfo,
   type FileContext,
   type LinkResolution,
@@ -103,6 +105,28 @@ export function renderSingle(
   allowRemote: boolean,
 ): Promise<RenderResult> {
   return render(text, singleFileContext(filePath, folder, allowRemote));
+}
+
+/** What a card over a link to a page shows. */
+export type PagePreview =
+  | { readonly ok: true; readonly title: string | null; readonly heading: string | null; readonly html: string }
+  | { readonly ok: false; readonly error: string };
+
+/**
+ * The start of a page, or of the section headed `anchor`. The file is read when asked for, so an edit always
+ * shows, and only the few blocks on the card are rendered.
+ */
+export async function previewPage(
+  path: string,
+  anchor: string | null,
+  view: WikiView | undefined,
+): Promise<PagePreview> {
+  const read = await window.lectern.readDocument(path);
+  if (!read.ok) return { ok: false, error: read.error };
+  const { title, heading, source } = previewSource(read.file.text, anchor);
+  // Previews carry no images, so there is nothing to allow.
+  const ctx = view ? wikiContext(path, view, false) : singleFileContext(path, null, false);
+  return { ok: true, title, heading, html: await renderPreview(source, ctx) };
 }
 
 /** Line of the first block that differs between two renders, or null when nothing changed. */

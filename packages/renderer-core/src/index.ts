@@ -15,3 +15,4 @@ export type {
   RenderResult,
   TocEntry,
 } from './types';
+export { previewHtml, previewSource, renderPreview, type PreviewSource } from './preview';
