@@ -17,6 +17,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '0.17.0',
+    date: '2026-12-23',
+    changes: [
+      'Copy a link to one section of a page: right-click its heading and choose Copy Link to Section. Paste the link into another page, or into Quick Open (⌘K or Ctrl+K) to go there.',
+      'A page with code in it now opens even when the computer is too busy to colour the code; the code is shown plain.',
+    ],
+  },
+  {
     version: '0.16.0',
     date: '2026-12-23',
     changes: [

@@ -57,9 +57,20 @@ const card = (): ReturnType<Page['locator']> => page.getByRole('tooltip');
 const link = (name: string): ReturnType<Page['locator']> =>
   page.locator('.doc-body').getByRole('link', { name, exact: true });
 
+/**
+ * Point at a link until its card shows `text`. When another window opens under the computer's real pointer, the
+ * page is told that the pointer left, which rightly closes the card; so point again.
+ */
+async function pointAt(target: ReturnType<Page['locator']>, text: string): Promise<void> {
+  await expect(async () => {
+    await page.mouse.move(2, 2);
+    await target.hover();
+    await expect(card()).toContainText(text, { timeout: 1500 });
+  }).toPass();
+}
+
 test('hovering a link shows the start of its page or section', async () => {
-  await link('plan').hover();
-  await expect(card()).toBeVisible();
+  await pointAt(link('plan'), 'Plan');
   await expect(card().locator('.linkcard-title')).toHaveText('Plan');
   await expect(card()).toContainText('We ship on Friday, see the glossary.');
   await expect(card()).not.toContainText('Build');
@@ -69,31 +80,34 @@ test('hovering a link shows the start of its page or section', async () => {
   await expect(link('plan')).toHaveAttribute('aria-describedby', /.+/);
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'preview-page.png') });
 
-  await link('steps').hover();
+  await pointAt(link('steps'), 'Steps');
   await expect(card().locator('.linkcard-title')).toHaveText('Steps');
   await expect(card().locator('.linkcard-page')).toHaveText('Plan');
   await expect(card().locator('li')).toHaveText(['Build', 'Ship']);
   await expect(card()).not.toContainText('Later');
 
   // The pointer can move onto the card; leaving it closes the card.
-  await card().hover();
-  await page.waitForTimeout(400);
-  await expect(card()).toBeVisible();
+  await expect(async () => {
+    await pointAt(link('steps'), 'Steps');
+    await card().hover();
+    await page.waitForTimeout(400);
+    await expect(card()).toBeVisible({ timeout: 100 });
+  }).toPass();
   await page.mouse.move(5, 400);
   await expect(card()).toHaveCount(0);
 
   // An edit shows the next time.
   writeFileSync(path.join(wiki, 'Plan.md'), '# The plan\n\nNow on Monday.\n\n## Steps\n\n1. Build\n');
-  await link('plan').hover();
+  await pointAt(link('plan'), 'Now on Monday.');
   await expect(card()).toContainText('Now on Monday.');
 });
 
 test('footnotes, websites and missing pages have cards too', async () => {
-  await page.locator('.footnote-ref a').hover();
+  await pointAt(page.locator('.footnote-ref a'), 'The source of the claim.');
   await expect(card()).toHaveText('The source of the claim.');
-  await link('site').hover();
+  await pointAt(link('site'), 'https://example.com/a?b=1');
   await expect(card()).toHaveText('https://example.com/a?b=1');
-  await link('lost page').hover();
+  await pointAt(link('lost page'), 'Page not found');
   await expect(card()).toContainText('Page not found');
   await expect(card()).toContainText('/Nowhere.md');
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'preview-broken.png') });

@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import type { RecentItem, SearchResult } from '../../shared/api';
   import { whereTo, type Where } from '../links';
+  import type { LinkMatch } from '../section-link';
   import type { RecentPage } from '../state/tabs.svelte';
 
   interface Props {
@@ -15,6 +16,8 @@
     recentPages: readonly RecentPage[];
     recentFiles: readonly RecentItem[];
     initialQuery: string;
+    /** Look up a query that is a link to a page; null when it is not one. */
+    matchLink: (query: string) => LinkMatch | null;
     shortcut: (mac: string, other: string) => string;
     onOpen: (result: SearchResult, where: Where) => void;
     onClose: () => void;
@@ -28,6 +31,7 @@
     recentPages,
     recentFiles,
     initialQuery,
+    matchLink,
     shortcut,
     onOpen,
     onClose,
@@ -40,6 +44,8 @@
   let selected = $state(0);
   /** Shown under the results when wiki search does not yet, or cannot, cover every page. */
   let coverage = $state<string | null>(null);
+  /** The query is a link to a page that is not here. */
+  let deadLink = $state(false);
   let requestId = 0;
 
   const KIND_LABEL: Readonly<Record<SearchResult['kind'], string>> = { page: 'Page', heading: 'Heading', text: 'Text' };
@@ -94,7 +100,9 @@
     const trimmed = q.trim();
     let next: SearchResult[];
     let note: string | null = null;
+    const link = matchLink(trimmed);
     if (trimmed === '') next = emptyState();
+    else if (link?.only) next = [];
     else if (wikiRoot) {
       const response = await window.lectern.search(wikiRoot, trimmed);
       next = [...response.results];
@@ -103,7 +111,8 @@
     } else next = localSearch(trimmed);
     if (id !== requestId) return; // A newer query finished first.
     coverage = note;
-    results = next;
+    deadLink = link !== null && link.result === null;
+    results = link?.result ? [link.result, ...next] : next;
     selected = 0;
   }
 
@@ -210,6 +219,10 @@
         <div class="empty">
           {#if query.trim() === ''}
             No recent pages yet.
+          {:else if deadLink && wikiRoot}
+            That link leads to a page that is not in this folder.
+          {:else if deadLink}
+            That link leads to another file. Open the folder it is in, then paste the link again.
           {:else if wikiRoot && coverage}
             No pages, headings or text match.
           {:else if wikiRoot}

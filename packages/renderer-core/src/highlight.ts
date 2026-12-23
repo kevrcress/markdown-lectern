@@ -71,17 +71,25 @@ export async function ensureLanguages(langs: Iterable<string>): Promise<void> {
 }
 
 /**
- * Highlight synchronously. Returns null when the highlighter is not ready or the language is not loaded,
- * and the caller falls back to escaped plain text.
+ * Highlight synchronously. Returns null when the highlighter is not ready, the language is not loaded, or the
+ * code cannot be highlighted, and the caller falls back to escaped plain text.
  */
 export function highlightSync(code: string, lang: string): string | null {
   const h = ready;
   if (!h || !lang || !h.getLoadedLanguages().includes(lang)) return null;
-  const { tokens } = h.codeToTokens(code.replace(/\n$/, ''), {
-    lang,
-    theme: 'lectern',
-    includeExplanation: 'scopeName',
-  });
+  let tokens;
+  try {
+    ({ tokens } = h.codeToTokens(code.replace(/\n$/, ''), {
+      lang,
+      theme: 'lectern',
+      includeExplanation: 'scopeName',
+    }));
+  } catch (err) {
+    // Shiki gives a line half a second. With explanations it goes over each line twice, and throws when only the
+    // first pass was cut short, as on a very busy computer. That must not cost the reader the page.
+    console.warn(`[renderer-core] could not highlight a "${lang}" block:`, err);
+    return null;
+  }
   return tokens
     .map((line) => {
       let html = '';
