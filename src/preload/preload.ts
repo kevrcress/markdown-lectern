@@ -50,6 +50,7 @@ const api: LecternApi = {
   search: (root, query) => ipcRenderer.invoke(IPC.search, root, query),
   backlinks: (root, path) => ipcRenderer.invoke(IPC.backlinks, root, path),
   wikiGraph: (root) => ipcRenderer.invoke(IPC.wikiGraph, root),
+  wikiHealth: (root) => ipcRenderer.invoke(IPC.wikiHealth, root),
   onWikiLinks: (cb) => subscribe<string>(IPC.wikiLinks, cb),
   noteRecent: (item) => ipcRenderer.send(IPC.noteRecent, item),
   forgetRecent: (path) => ipcRenderer.send(IPC.forgetRecent, path),

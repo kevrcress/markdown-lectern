@@ -16,10 +16,36 @@ interface Resolved {
   readonly link: RawLink;
 }
 
+/** A link or image on a page that leads nowhere. */
+export interface Problem {
+  readonly kind: 'link' | 'image';
+  /** The link's `href` as written, or the image's path as the page shows it: enough to find it on the page. */
+  readonly ref: string;
+  /** Where it points, for people. */
+  readonly target: string;
+  /** The link's text and the words around it; empty for an image. */
+  readonly text: string;
+  readonly before: string;
+  readonly after: string;
+}
+
 interface Links {
   readonly out: Map<string, readonly Resolved[]>;
   /** Page → the pages linking to it. */
   readonly into: Map<string, Set<string>>;
+  /** Page → its links and images that lead nowhere, for pages that have any. */
+  readonly broken: Map<string, readonly Problem[]>;
+}
+
+/** What a page points at, as written. */
+interface Raw {
+  readonly links: readonly RawLink[];
+  readonly images: readonly string[];
+}
+
+interface Found {
+  readonly resolved: readonly Resolved[];
+  readonly broken: readonly Problem[];
 }
 
 export interface Backlink {
@@ -31,7 +57,13 @@ export interface Backlink {
 /** Links resolved between two turns of the event loop. */
 const BATCH_LINKS = 1500;
 
-function place(links: Links, from: string, resolved: readonly Resolved[]): void {
+function noLinks(): Links {
+  return { out: new Map(), into: new Map(), broken: new Map() };
+}
+
+function place(links: Links, from: string, { resolved, broken }: Found): void {
+  if (broken.length > 0) links.broken.set(from, broken);
+  else links.broken.delete(from);
   for (const old of links.out.get(from) ?? []) links.into.get(old.target)?.delete(from);
   if (resolved.length === 0) {
     links.out.delete(from);
@@ -45,8 +77,11 @@ function place(links: Links, from: string, resolved: readonly Resolved[]): void 
   }
 }
 
-function sameLinks(a: readonly RawLink[], b: readonly RawLink[]): boolean {
+function same(x: Raw, y: Raw): boolean {
+  const [a, b] = [x.links, y.links];
   return (
+    x.images.length === y.images.length &&
+    x.images.every((src, i) => src === y.images[i]) &&
     a.length === b.length &&
     a.every((x, i) => {
       const y = b[i];
@@ -56,8 +91,8 @@ function sameLinks(a: readonly RawLink[], b: readonly RawLink[]): boolean {
 }
 
 export class LinkIndex {
-  private readonly raw = new Map<string, readonly RawLink[]>();
-  private links: Links = { out: new Map(), into: new Map() };
+  private readonly raw = new Map<string, Raw>();
+  private links: Links = noLinks();
   /** The answers being worked out for a new listing. */
   private next: Links | null = null;
   private generation = 0;
@@ -68,30 +103,43 @@ export class LinkIndex {
     private readonly onChange: () => void,
   ) {}
 
-  private resolve(from: string): Resolved[] {
-    const found: Resolved[] = [];
-    for (const link of this.raw.get(from) ?? []) {
+  private resolve(from: string): Found {
+    const resolved: Resolved[] = [];
+    const broken: Problem[] = [];
+    const raw = this.raw.get(from);
+    for (const link of raw?.links ?? []) {
       const r = this.wiki.resolveLink(link.href, from);
+      if (r.kind === 'broken') {
+        const { href, text, before, after } = link;
+        broken.push({ kind: 'link', ref: href, target: r.target, text, before, after });
+      }
       const target = r.kind === 'internal' ? this.wiki.rel(r.target) : null;
       // A page linking to itself is not a backlink.
-      if (target !== null && target !== from) found.push({ target, link });
+      if (target !== null && target !== from) resolved.push({ target, link });
     }
-    return found;
+    for (const src of raw?.images ?? []) {
+      const r = this.wiki.resolveImage(src, from, (p) => p);
+      if (r.kind !== 'missing') continue;
+      broken.push({ kind: 'image', ref: r.path, target: r.path, text: '', before: '', after: '' });
+    }
+    return { resolved, broken };
   }
 
   private update(from: string): void {
-    const resolved = this.resolve(from);
-    place(this.links, from, resolved);
-    if (this.next) place(this.next, from, resolved);
+    const found = this.resolve(from);
+    place(this.links, from, found);
+    if (this.next) place(this.next, from, found);
     this.onChange();
   }
 
-  /** Add or replace a page's links. */
-  setPage(rel: string, links: readonly RawLink[]): void {
+  /** Add or replace a page's links and images. */
+  setPage(rel: string, links: readonly RawLink[], images: readonly string[] = []): void {
+    const now: Raw = { links, images };
+    const none = links.length === 0 && images.length === 0;
     const before = this.raw.get(rel);
-    if (before ? sameLinks(before, links) : links.length === 0) return;
-    if (links.length > 0) this.raw.set(rel, links);
-    else this.raw.delete(rel);
+    if (before ? same(before, now) : none) return;
+    if (none) this.raw.delete(rel);
+    else this.raw.set(rel, now);
     this.update(rel);
   }
 
@@ -103,12 +151,13 @@ export class LinkIndex {
   async setWiki(wiki: WikiIndex): Promise<void> {
     this.wiki = wiki;
     const generation = ++this.generation;
-    const next: Links = { out: new Map(), into: new Map() };
+    const next = noLinks();
     this.next = next;
     let budget = BATCH_LINKS;
     for (const from of [...this.raw.keys()]) {
       place(next, from, this.resolve(from));
-      budget -= this.raw.get(from)?.length ?? 0;
+      const raw = this.raw.get(from);
+      budget -= (raw?.links.length ?? 0) + (raw?.images.length ?? 0);
       if (budget > 0) continue;
       budget = BATCH_LINKS;
       await new Promise((resolve) => setImmediate(resolve));
@@ -128,6 +177,16 @@ export class LinkIndex {
         from,
         links: (this.links.out.get(from) ?? []).filter((r) => r.target === rel).map((r) => r.link),
       }));
+  }
+
+  /** Whether any other page links to `rel`. */
+  isLinked(rel: string): boolean {
+    return (this.links.into.get(rel)?.size ?? 0) > 0;
+  }
+
+  /** The links and images on `rel` that lead nowhere, links first, in page order. */
+  problems(rel: string): readonly Problem[] {
+    return this.links.broken.get(rel) ?? [];
   }
 
   /** Every linked pair of pages, once per direction. */

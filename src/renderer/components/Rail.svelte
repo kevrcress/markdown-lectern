@@ -24,6 +24,7 @@
     pinned: boolean;
     onTogglePin: () => void;
     onLinkMap: () => void;
+    onHealth: () => void;
     /** This wiki's bookmarked pages, with their current titles. */
     bookmarks: readonly { path: string; title: string }[];
     /** Right-click on a page or folder in the tree or the bookmarks list. */
@@ -46,6 +47,7 @@
     pinned,
     onTogglePin,
     onLinkMap,
+    onHealth,
     bookmarks,
     onPathMenu,
   }: Props = $props();
@@ -137,6 +139,21 @@
         >
           <path d="M5.4 5.2l4.4-1M5 6.6l2.4 4.2M11.2 5.4l-2 5.2" />
           <circle cx="3.8" cy="5.4" r="1.7" /><circle cx="11.6" cy="3.8" r="1.7" /><circle cx="8.4" cy="12.2" r="1.7" />
+        </svg>
+      </button>
+      <button class="ibtn rail-pin" aria-label="Wiki health" title="Wiki health" onclick={onHealth}>
+        <svg
+          width="13"
+          height="13"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M1.5 8.5h3l2-5 3 9 2-4h3" />
         </svg>
       </button>
       <button

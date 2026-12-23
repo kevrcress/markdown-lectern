@@ -5,7 +5,7 @@
   import { displayFolder } from '../doc';
   import { handleCopyClick, handleDocClick, type Where } from '../links';
   import { drawAllDiagrams, drawDiagrams } from '../mermaid';
-  import type { Tab } from '../state/tabs.svelte';
+  import type { PageAnchor, Spot, Tab } from '../state/tabs.svelte';
   import type { WikiView } from '../state/wikis.svelte';
   import { showToast } from '../state/ui.svelte';
   import { markZoomable, zoomItem, zoomTarget, type ZoomItem } from '../zoom';
@@ -217,9 +217,13 @@
     } else {
       scrollToEl(target, true);
     }
+    highlight(target);
+  }
+
+  /** Mark an element for a moment, then fade the mark out. */
+  function highlight(el: HTMLElement): void {
     for (const t of flashTimers) window.clearTimeout(t);
-    for (const el of body.querySelectorAll('.changed')) el.classList.remove('changed', 'fading');
-    const el = target;
+    for (const old of body?.querySelectorAll('.changed') ?? []) old.classList.remove('changed', 'fading');
     el.classList.add('changed');
     flashTimers = [
       window.setTimeout(() => el.classList.add('fading'), 2200),
@@ -227,8 +231,26 @@
     ];
   }
 
+  /** Scroll to a broken link or missing image and mark it. It may be gone if the page was edited meanwhile. */
+  function showSpot(spot: Spot): void {
+    if (!body || !scroller) return;
+    const el =
+      spot.kind === 'link'
+        ? [...body.querySelectorAll<HTMLElement>('a.broken')].find((a) => a.getAttribute('href') === spot.ref)
+        : [...body.querySelectorAll<HTMLElement>('.missing')].find(
+            (m) => m.querySelector('code')?.textContent === spot.ref,
+          );
+    if (!el) {
+      scroller.scrollTop = 0;
+      return;
+    }
+    for (let d = el.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true;
+    scroller.scrollTop = contentTop(el) - scroller.clientHeight / 3;
+    highlight(el);
+  }
+
   export function afterRender(opts: {
-    anchor?: string | null;
+    anchor?: PageAnchor | null;
     restore?: ScrollAnchor;
     scrollTop?: number;
     flashLine?: number | null;
@@ -236,7 +258,9 @@
   }): void {
     popover = null;
     if (!scroller) return;
-    if (opts.anchor) {
+    if (opts.anchor && typeof opts.anchor !== 'string') {
+      showSpot(opts.anchor);
+    } else if (opts.anchor) {
       const el = byId(opts.anchor);
       if (el) scrollToEl(el, false);
       else scroller.scrollTop = 0;

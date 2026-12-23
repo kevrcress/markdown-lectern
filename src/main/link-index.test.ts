@@ -78,4 +78,23 @@ describe('LinkIndex', () => {
     expect(from(index, 'b.md')).toEqual([]);
     expect(from(index, 'a.md')).toHaveLength(40);
   });
+
+  it('reports links and images that lead nowhere, until the file appears', async () => {
+    const md =
+      'See [gone](Missing.md#top), [pdf](files/a.pdf), [ok](b.md), [web](https://x.test). ![p](img/no%20ne.png)';
+    const index = new LinkIndex(new WikiIndex(ROOT, ['a.md', 'b.md']), vi.fn());
+    const { links, images } = extractOutline(md);
+    index.setPage('a.md', links, images);
+    expect(index.problems('a.md')).toMatchObject([
+      { kind: 'link', ref: 'Missing.md#top', target: '/Missing.md', text: 'gone', before: 'See ' },
+      { kind: 'link', ref: 'files/a.pdf', target: '/files/a.pdf' },
+      { kind: 'image', ref: 'img/no ne.png', target: 'img/no ne.png' },
+    ]);
+    expect(index.isLinked('b.md')).toBe(true);
+    expect(index.isLinked('a.md')).toBe(false);
+    await index.setWiki(new WikiIndex(ROOT, ['a.md', 'b.md', 'Missing.md', 'img/no ne.png']));
+    expect(index.problems('a.md').map((p) => p.ref)).toEqual(['files/a.pdf']);
+    index.setPage('a.md', links.slice(2));
+    expect(index.problems('a.md')).toEqual([]);
+  });
 });

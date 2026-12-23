@@ -167,7 +167,16 @@ Cards show words only, without images. Esc closes one, and screen readers read i
 - **Open a page:** click its dot. ⌘ / Ctrl-click opens it in a new tab and leaves the map up. Point at a dot to see its name and what it links to.
 - **Find a page:** type part of its title. Matches light up, and Enter opens the first one.
 - **Around this page** shows only the page you are reading and the pages it links to or is linked from. **Whole wiki** goes back.
+- **Show health** marks pages with broken links or images, orphan pages and pages not changed lately, each with its own shape.
 - **Zoom and move:** **+** and **−** or a pinch zoom, dragging, scrolling or the arrow keys move, and **0** fits everything in the window. Esc closes the map.
+
+### Wiki health
+
+**View › Wiki Health** (⇧⌘H / Ctrl+Shift+H), or the button beside the wiki's name in the sidebar, lists what needs fixing. It only reports: Lectern never changes your files. The lists follow your edits.
+
+- **Broken links** and **Missing images:** every link to a page or file that does not exist, and every image whose file is missing, by page. Click one to open the page at that spot. Links to websites are not checked, and neither are the headings that links point to.
+- **Orphan pages:** pages that no other page links to, and that no `.order` file or GitHub wiki sidebar lists. The page the wiki opens on is never one.
+- **Last updated:** when each file last changed, oldest first; click a column to sort by it. Pages not changed for 12 months are marked **old**; set `staleAfterMonths` in [Settings](#settings) to change that. The dates are the files' own, so a fresh `git clone` makes every page look new.
 
 ### Two pages side by side
 
@@ -464,7 +473,8 @@ In a wiki, **Use this theme only for “…”** gives that wiki its own theme. 
   "showHiddenFolders": false,
   "folderReadmeAsPage": true,
   "reopenTabs": true,
-  "checkForUpdates": false
+  "checkForUpdates": false,
+  "staleAfterMonths": 12
 }
 ```
 
@@ -476,6 +486,7 @@ In a wiki, **Use this theme only for “…”** gives that wiki its own theme. 
 | `folderReadmeAsPage` | `true`  | A folder's `README.md` (or `index.md`, if it has no README) is the folder's own page: clicking the folder opens it, links to the folder (`guides/`) reach it, and quick open and breadcrumbs call it by the folder's name. A `README.md` at the root is listed first unless a root `.order` sets the order. Where an Azure DevOps `Folder.md` sits beside the folder, that stays the folder's page. Also toggled by **View › Use README as Folder Page**; open folders update at once. |
 | `reopenTabs`         | `true`  | Bring back the windows and tabs from last time, each at the place you were reading. Files that have moved are skipped. Also toggled by **View › Reopen Tabs at Startup**; turning it off forgets the saved tabs.                                                                                                                                                                                                                                                                       |
 | `checkForUpdates`    | `false` | Ask GitHub once per launch whether a newer version has been released, and say so if it has. The request carries no cookies and nothing about you. Also toggled by **Help › Check for New Versions**.                                                                                                                                                                                                                                                                                   |
+| `staleAfterMonths`   | `12`    | **Wiki Health** marks pages that have not changed for this many months. `0` marks none.                                                                                                                                                                                                                                                                                                                                                                                                |
 
 ## Azure DevOps wikis
 
@@ -518,6 +529,7 @@ A link written as `[[1]](https://…)` stays an ordinary link whose text is `[1]
 | Open in editor                     | ⌘E           | Ctrl+E                    |
 | Bookmark page (or remove bookmark) | ⌘D           | Ctrl+D                    |
 | Link map                           | ⇧⌘M          | Ctrl+Shift+M              |
+| Wiki health                        | ⇧⌘H          | Ctrl+Shift+H              |
 | Split view (two pages)             | ⇧⌘\          | Ctrl+Shift+\              |
 | Switch side in split view          | F6           | F6                        |
 | Theme panel                        | ⌘,           | Ctrl+,                    |
@@ -596,6 +608,7 @@ npm run test:e2e
 - `e2e/backlinks.spec.ts`: **Linked from** lists the pages linking to a page and follows edits and new pages; the link map opens pages from a dot or a search, narrows to the current page, and closes with Esc
 - `e2e/split-view.spec.ts`: a link, a sidebar page or **Split View** opens a second page beside the first, with its own history, scroll position and live reload; find, the sidebar, F6, **Close Tab** and printing act on the side being read; the divider resizes, and the split comes back after a restart
 - `e2e/link-preview.spec.ts`: hovering or tabbing to a link shows the start of its page or section, a footnote's text, a website's address or that the page is missing, with nothing in the card that loads or can be clicked; Esc, scrolling and following the link close it
+- `e2e/wiki-health.spec.ts`: the report lists a broken link, a missing image and an orphan, opens the page at the problem, sorts pages by last change, marks old ones and follows edits; the link map marks the same pages
 - `e2e/image-zoom.spec.ts`: a click or Enter enlarges an image or a diagram (sharp, in the theme's colours, above everything else), keys, pinch and dragging zoom and pan, Esc and the close button put focus back, and an image inside a link follows the link
 - `e2e/update-notice.spec.ts`: against a local stand-in for GitHub, nothing is asked until the setting is turned on; then a newer release is announced with only a fixed User-Agent sent, **Download** opens the release page, and turning the setting off hides the notice and stops the check; offline, nothing shows
 - `e2e/cli.spec.ts`: the packaged macOS app carries the `lectern` script, which finds the app through a link and refuses paths that are not Markdown or folders (`src/main/cli.test.ts` covers the script, installing and removing the link, and the Windows `lectern.cmd`)

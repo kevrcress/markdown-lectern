@@ -104,6 +104,7 @@ export function buildMenu(
         cmd('Focus Mode', 'focus-mode', 'CmdOrCtrl+.'),
         cmd('Split View', 'split-view', 'CmdOrCtrl+Shift+\\'),
         cmd('Link Map', 'link-map', 'CmdOrCtrl+Shift+M'),
+        cmd('Wiki Health', 'wiki-health', 'CmdOrCtrl+Shift+H'),
         cmd('Theme…', 'theme-panel', 'CmdOrCtrl+,'),
         { type: 'separator' },
         cmd('Larger Text', 'text-bigger', 'CmdOrCtrl+='),
