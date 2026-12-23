@@ -4,6 +4,8 @@
  */
 export interface LinkHandlers {
   readonly openInternal: (target: string, anchor: string | null, newTab: boolean) => void;
+  /** A link to a local file that is not a Markdown page. */
+  readonly openAttachment: (target: string) => void;
   readonly scrollToAnchor: (anchor: string) => void;
   readonly broken: (link: HTMLAnchorElement) => void;
 }
@@ -31,11 +33,16 @@ export function handleDocClick(event: MouseEvent, handlers: LinkHandlers): void 
       if (target) handlers.openInternal(target, link.dataset['anchor'] ?? null, newTab);
       break;
     }
+    case 'asset': {
+      const target = link.dataset['target'];
+      if (target) handlers.openAttachment(target);
+      break;
+    }
     case 'broken':
       handlers.broken(link);
       break;
     default:
-      // 'asset' and 'blocked' links do nothing yet; assets open with the system in phase 2.
+      // 'blocked' links do nothing.
       break;
   }
 }

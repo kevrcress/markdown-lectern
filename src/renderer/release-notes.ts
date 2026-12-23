@@ -17,6 +17,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '0.5.0',
+    date: '2026-12-22',
+    changes: [
+      'Links to PDFs, images, Office documents and other everyday files now open in their usual app. Programs and scripts never open from a document.',
+    ],
+  },
+  {
     version: '0.4.0',
     date: '2026-12-22',
     changes: [

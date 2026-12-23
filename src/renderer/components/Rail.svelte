@@ -16,6 +16,8 @@
     onGo: (index: number) => void;
     onJump: () => void;
     onOpenPage: (absPath: string, newTab: boolean) => void;
+    /** A sidebar link to a local file that is not a page. */
+    onAttachment: (target: string) => void;
     onToggleNode: (id: string) => void;
     pinned: boolean;
     onTogglePin: () => void;
@@ -36,6 +38,7 @@
     onGo,
     onJump,
     onOpenPage,
+    onAttachment,
     onToggleNode,
     pinned,
     onTogglePin,
@@ -60,6 +63,7 @@
   function onSidebarClick(event: MouseEvent): void {
     handleDocClick(event, {
       openInternal: (target, _anchor, newTab) => onOpenPage(target, newTab),
+      openAttachment: onAttachment,
       scrollToAnchor: () => {},
       broken: () => {},
     });

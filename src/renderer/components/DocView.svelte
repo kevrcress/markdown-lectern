@@ -16,6 +16,8 @@
     /** The tab's wiki, for the "Wiki / Folder / Page" breadcrumb. */
     wiki: WikiView | undefined;
     onInternal: (target: string, anchor: string | null, newTab: boolean) => void;
+    /** A link to a local file that is not a Markdown page. */
+    onAttachment: (target: string) => void;
     onLoadImages: () => void;
     /** "Search for …" on the broken-link popover. */
     onSearch: (query: string) => void;
@@ -31,6 +33,7 @@
     homeDir,
     wiki,
     onInternal,
+    onAttachment,
     onLoadImages,
     onSearch,
     activeHeading = $bindable(0),
@@ -242,6 +245,7 @@
     }
     handleDocClick(event, {
       openInternal: onInternal,
+      openAttachment: onAttachment,
       scrollToAnchor: (id) => {
         const el = byId(id);
         if (el) scrollToEl(el, true);
