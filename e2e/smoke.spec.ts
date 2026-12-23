@@ -306,6 +306,7 @@ test('right-clicking a page in the tree: bookmark, copy paths, reveal', async ()
   await expect.poll(async () => (await recorded()).__copied.at(-1)).toBe('Glossary.md');
   expect(await lastMenu()).toEqual([
     'Open in New Tab',
+    'Open to the Side',
     '-',
     'Bookmark Page',
     '-',

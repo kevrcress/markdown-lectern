@@ -3,7 +3,7 @@
   import type { Theme } from '@lectern/renderer-core/themes';
   import type { ScrollAnchor, ThemeEntry } from '../../shared/api';
   import { displayFolder } from '../doc';
-  import { handleCopyClick, handleDocClick } from '../links';
+  import { handleCopyClick, handleDocClick, type Where } from '../links';
   import { drawAllDiagrams, drawDiagrams } from '../mermaid';
   import type { Tab } from '../state/tabs.svelte';
   import type { WikiView } from '../state/wikis.svelte';
@@ -14,15 +14,19 @@
 
   interface Props {
     tab: Tab;
+    /** What assistive tech calls this document. */
+    name?: string;
     theme: ThemeEntry;
     homeDir: string | undefined;
     /** The tab's wiki, for the "Wiki / Folder / Page" breadcrumb. */
     wiki: WikiView | undefined;
-    onInternal: (target: string, anchor: string | null, newTab: boolean) => void;
+    onInternal: (target: string, anchor: string | null, where: Where) => void;
     /** A link to a local file that is not a Markdown page. */
     onAttachment: (target: string) => void;
     /** Open a page from the "Linked from" list. */
-    onOpenPage: (path: string, newTab: boolean) => void;
+    onOpenPage: (path: string, where: Where) => void;
+    /** Right-click on a link to another page. */
+    onLinkMenu: (target: string, anchor: string | null, event: MouseEvent) => void;
     onLoadImages: () => void;
     /** "Search for …" on the broken-link popover. */
     onSearch: (query: string) => void;
@@ -34,12 +38,14 @@
 
   let {
     tab,
+    name = 'Document',
     theme,
     homeDir,
     wiki,
     onInternal,
     onAttachment,
     onOpenPage,
+    onLinkMenu,
     onLoadImages,
     onSearch,
     activeHeading = $bindable(0),
@@ -72,6 +78,11 @@
   /** Give the document keyboard focus (quick open returns focus here when it closes). */
   export function focus(): void {
     scroller?.focus({ preventScroll: true });
+  }
+
+  /** The rendered document, for find in page. */
+  export function content(): HTMLElement | null {
+    return body ?? null;
   }
 
   const reduceMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -290,6 +301,14 @@
     });
   }
 
+  function onContextMenu(event: MouseEvent): void {
+    const link = event.target instanceof Element ? event.target.closest<HTMLElement>('a[data-link="internal"]') : null;
+    const target = link?.dataset['target'];
+    if (!link || !target) return;
+    event.preventDefault();
+    onLinkMenu(target, link.dataset['anchor'] ?? null, event);
+  }
+
   /** Show a link target relative to the wiki root or the document's folder when it is inside it. */
   function shortTarget(target: string): string {
     if (wiki && target.startsWith('/') && !target.startsWith(wiki.root + '/')) return target;
@@ -351,8 +370,9 @@
   bind:this={scroller}
   onscroll={onScroll}
   onclick={onClick}
+  oncontextmenu={onContextMenu}
   onkeydown={onDocKeydown}
-  aria-label="Document"
+  aria-label={name}
   tabindex="-1"
 >
   {#if tab.error}

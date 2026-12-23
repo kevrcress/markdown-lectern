@@ -158,6 +158,15 @@ At the bottom of each page in an open folder, **Linked from** lists the other pa
 - **Around this page** shows only the page you are reading and the pages it links to or is linked from. **Whole wiki** goes back.
 - **Zoom and move:** **+** and **−** or a pinch zoom, dragging, scrolling or the arrow keys move, and **0** fits everything in the window. Esc closes the map.
 
+### Two pages side by side
+
+Hold ⌥ (Alt on Windows) and click a link, a page in the sidebar or a page under **Linked from** to open it beside the one you are reading. Right-clicking a link, a tab or a page in the sidebar offers **Open to the Side** too. **View › Split View** (⇧⌘\ / Ctrl+Shift+\) shows the current page on both sides, to compare two parts of it; choosing it again goes back to only the page you are reading.
+
+- **Each side is its own page**, with its own scroll position and Back and Forward. The side with the coloured line on top is the one you are reading: the sidebar, **Find in page**, heading navigation, bookmarks, printing and PDF export act on it. Click in the other side, or press F6, to switch.
+- **Resize:** drag the line between the pages, or focus it with Tab and use the arrow keys. Double-click it for equal halves. In a narrow window the pages stack, one above the other.
+- **Close one side** with its **✕**, or with ⌘W / Ctrl+W, which closes the side you are reading first. The **✕** on the tab closes both.
+- Opening another page to the side replaces the page there; Back in that side returns to the one before. A split tab comes back with both pages when Lectern reopens your tabs.
+
 ### Tabs and windows
 
 - **New tab** (⌘T / Ctrl+T) shows the start screen. **Close tab** is ⌘W / Ctrl+W, and closing the last tab leaves the start screen.
@@ -498,6 +507,8 @@ A link written as `[[1]](https://…)` stays an ordinary link whose text is `[1]
 | Open in editor                     | ⌘E           | Ctrl+E                    |
 | Bookmark page (or remove bookmark) | ⌘D           | Ctrl+D                    |
 | Link map                           | ⇧⌘M          | Ctrl+Shift+M              |
+| Split view (two pages)             | ⇧⌘\          | Ctrl+Shift+\              |
+| Switch side in split view          | F6           | F6                        |
 | Theme panel                        | ⌘,           | Ctrl+,                    |
 | Next / previous heading            | ⌥↓ / ⌥↑      | Alt+↓ / Alt+↑             |
 | Back / forward                     | ⌘[ / ⌘]      | Alt+← / Alt+→             |
@@ -572,6 +583,7 @@ npm run test:e2e
 - `e2e/system-theme.spec.ts`: the theme follows the system light or dark mode, and picking a theme sets the current mode's
 - `e2e/recent-changes.spec.ts`: recently changed pages are listed newest first and follow edits and deletions
 - `e2e/backlinks.spec.ts`: **Linked from** lists the pages linking to a page and follows edits and new pages; the link map opens pages from a dot or a search, narrows to the current page, and closes with Esc
+- `e2e/split-view.spec.ts`: a link, a sidebar page or **Split View** opens a second page beside the first, with its own history, scroll position and live reload; find, the sidebar, F6, **Close Tab** and printing act on the side being read; the divider resizes, and the split comes back after a restart
 - `e2e/image-zoom.spec.ts`: a click or Enter enlarges an image or a diagram (sharp, in the theme's colours, above everything else), keys, pinch and dragging zoom and pan, Esc and the close button put focus back, and an image inside a link follows the link
 - `e2e/update-notice.spec.ts`: against a local stand-in for GitHub, nothing is asked until the setting is turned on; then a newer release is announced with only a fixed User-Agent sent, **Download** opens the release page, and turning the setting off hides the notice and stops the check; offline, nothing shows
 - `e2e/cli.spec.ts`: the packaged macOS app carries the `lectern` script, which finds the app through a link and refuses paths that are not Markdown or folders (`src/main/cli.test.ts` covers the script, installing and removing the link, and the Windows `lectern.cmd`)

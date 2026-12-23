@@ -102,6 +102,7 @@ export function buildMenu(
       submenu: [
         cmd('Toggle Sidebar', 'toggle-sidebar', 'CmdOrCtrl+\\'),
         cmd('Focus Mode', 'focus-mode', 'CmdOrCtrl+.'),
+        cmd('Split View', 'split-view', 'CmdOrCtrl+Shift+\\'),
         cmd('Link Map', 'link-map', 'CmdOrCtrl+Shift+M'),
         cmd('Theme…', 'theme-panel', 'CmdOrCtrl+,'),
         { type: 'separator' },
@@ -152,6 +153,7 @@ export function buildMenu(
         { type: 'separator' },
         cmd('Next Tab', 'next-tab', 'Ctrl+Tab'),
         cmd('Previous Tab', 'prev-tab', 'Ctrl+Shift+Tab'),
+        cmd('Other Pane', 'other-pane', 'F6'),
       ],
     },
     { role: 'windowMenu' },

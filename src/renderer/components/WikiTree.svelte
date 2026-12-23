@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { TocEntry } from '@lectern/renderer-core';
   import type { WikiNode } from '@lectern/renderer-core/wiki';
+  import { whereTo, type Where } from '../links';
   import type { WikiView } from '../state/wikis.svelte';
 
   interface Props {
@@ -9,7 +10,7 @@
     currentRel: string | null;
     outline: readonly TocEntry[];
     activeHeading: number;
-    onOpenPage: (absPath: string, newTab: boolean) => void;
+    onOpenPage: (absPath: string, where: Where) => void;
     onToggle: (id: string) => void;
     onGo: (index: number) => void;
     /** Right-click on a page (or a folder-only node) in the tree. */
@@ -88,7 +89,7 @@
   }
 
   function onLabel(event: MouseEvent, row: Row): void {
-    if (row.node.page !== undefined) onOpenPage(view.index.abs(row.node.page), event.metaKey || event.ctrlKey);
+    if (row.node.page !== undefined) onOpenPage(view.index.abs(row.node.page), whereTo(event));
     else onToggle(row.node.id);
   }
 

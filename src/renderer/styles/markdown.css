@@ -692,6 +692,12 @@
     padding-right: 20px;
   }
 }
+@container pane (max-width:560px) {
+  .doc {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .changed,

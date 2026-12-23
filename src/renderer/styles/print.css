@@ -17,6 +17,8 @@
   .mdv,
   .mdv .col,
   .mdv .work,
+  .mdv .panes,
+  .mdv .pane.reading,
   .mdv .scroll {
     display: block;
     height: auto;
@@ -25,14 +27,17 @@
     position: static;
     background: #fff;
   }
-  .mdv {
+  .mdv,
+  .mdv .pane {
     container-type: normal;
   }
 
-  /* Everything that is not the document. */
+  /* Everything that is not the document; in split view, the page being read is the document. */
   .mdv > :not(.col, .book-print),
   .mdv .col > :not(.work),
-  .mdv .work > :not(.scroll),
+  .mdv .work > :not(.panes),
+  .mdv .panes > :not(.pane.reading),
+  .mdv .pane > :not(.scroll),
   .mdv .scroll > :not(.doc),
   .mdv .crumbs,
   .mdv .backlinks,

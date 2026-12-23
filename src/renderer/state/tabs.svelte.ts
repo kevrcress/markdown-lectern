@@ -1,6 +1,14 @@
 import type { RenderResult } from '@lectern/renderer-core';
 import { tick } from 'svelte';
-import type { FolderContext, FsEvent, OpenTarget, ScrollAnchor, WikiSnapshot, WindowSession } from '../../shared/api';
+import type {
+  FolderContext,
+  FsEvent,
+  OpenTarget,
+  ScrollAnchor,
+  SessionPage,
+  WikiSnapshot,
+  WindowSession,
+} from '../../shared/api';
 import { firstChangedLine, renderSingle, renderWikiPage } from '../doc';
 import { showToast, ui } from './ui.svelte';
 import { wikis, type WikiView } from './wikis.svelte';
@@ -37,12 +45,19 @@ export interface Tab {
   place: ScrollAnchor | null;
   /** Brought back but not loaded yet: it loads the first time it is shown. Holds its title until then. */
   asleep: { readonly title: string } | null;
+  /** Split view: a second page beside this one. It is a tab of its own in all but the tab bar, and never split. */
+  side: Tab | null;
+  /** Split view: the reader is in the side pane, so menus, find, the sidebar and history act on it. */
+  sideFocused: boolean;
+  /** Split view: the first pane's share of the space, 0 to 1. */
+  share: number;
 }
 
 /** What the document view does for the store; set by App on mount. */
 export interface DocViewHooks {
   scrollTop(): number;
-  captureAnchor(): ScrollAnchor;
+  /** Where the reader is, or null when the view is not up yet. */
+  captureAnchor(): ScrollAnchor | null;
   /** Called after the DOM shows the tab's current document. */
   afterRender(opts: {
     anchor?: string | null;
@@ -77,6 +92,9 @@ function newTab(): Tab {
     scrollTop: 0,
     place: null,
     asleep: null,
+    side: null,
+    sideFocused: false,
+    share: 0.5,
   };
 }
 
@@ -94,7 +112,8 @@ class TabStore {
   recentPages = $state<RecentPage[]>([]);
   /** "Load images" was chosen in this window: remote images show in every tab until it closes. */
   remoteAllowed = $state(false);
-  view: DocViewHooks | null = null;
+  /** The document views on screen: the tab's own, and the one beside it in split view. */
+  views: { readonly main: DocViewHooks; readonly side: DocViewHooks } | null = null;
   /**
    * Per-tab load sequence. Every load bumps it and every await rechecks it, so a slow read never
    * overwrites a newer one, and closing a tab cancels whatever was in flight for it.
@@ -120,20 +139,42 @@ class TabStore {
   }
 
   private live(tab: Tab, token: number): boolean {
-    return this.seq.get(tab.id) === token && this.tabs.some((t) => t.id === tab.id);
+    return this.seq.get(tab.id) === token && this.panes.some((t) => t.id === tab.id);
   }
 
-  /** The reader's position in `tab`, if it is the one on screen. */
+  /** The reader's position in `tab`, if it is on screen. */
   private position(tab: Tab): ScrollAnchor | null {
-    return this.isActive(tab) ? (this.view?.captureAnchor() ?? null) : null;
+    return this.viewOf(tab)?.captureAnchor() ?? null;
   }
 
-  get active(): Tab | undefined {
+  /** The tab picked in the tab bar. */
+  get current(): Tab | undefined {
     return this.tabs.find((t) => t.id === this.activeId);
   }
 
-  private isActive(tab: Tab): boolean {
-    return tab.id === this.activeId;
+  /** The page being read: the current tab, or in split view whichever pane has focus. */
+  get active(): Tab | undefined {
+    const tab = this.current;
+    return tab?.side && tab.sideFocused ? tab.side : tab;
+  }
+
+  /** Every open page, counting both halves of split tabs. */
+  private get panes(): Tab[] {
+    return this.tabs.flatMap((t) => (t.side ? [t, t.side] : [t]));
+  }
+
+  /** The pages on screen. */
+  private get shown(): Tab[] {
+    const tab = this.current;
+    return tab ? (tab.side ? [tab, tab.side] : [tab]) : [];
+  }
+
+  /** The view showing `tab`, or null when it is not on screen. */
+  private viewOf(tab: Tab): DocViewHooks | null {
+    const current = this.current;
+    if (!current || !this.views) return null;
+    if (tab.id === current.id) return this.views.main;
+    return tab.id === current.side?.id ? this.views.side : null;
   }
 
   /** Tab title: the page title for wiki pages (decoded Azure DevOps name), the file name otherwise. */
@@ -147,31 +188,38 @@ class TabStore {
   /** The open tabs, for bringing them back later. */
   session(): WindowSession {
     const open = this.tabs.filter((t) => t.path !== null);
+    const page = (t: Tab): SessionPage => ({
+      path: t.path ?? '',
+      wikiRoot: t.wikiRoot,
+      title: this.title(t),
+      place: t.place && { ...t.place },
+    });
     return {
-      tabs: open.map((t) => ({
-        path: t.path ?? '',
-        wikiRoot: t.wikiRoot,
-        title: this.title(t),
-        place: t.place && { ...t.place },
-      })),
+      tabs: open.map((t) =>
+        t.side?.path ? { ...page(t), side: { ...page(t.side), focused: t.sideFocused, share: t.share } } : page(t),
+      ),
       active: open.findIndex((t) => t.id === this.activeId),
     };
   }
 
-  /** Note where the reader is in the tab on screen. */
+  /** Note where the reader is in the pages on screen. */
   notePlace(): void {
-    if (this.active?.doc) this.active.place = this.position(this.active);
+    for (const t of this.shown) if (t.doc) t.place = this.position(t);
   }
 
   /** Bring back a window's tabs. Each loads when first shown; `wakeActive` loads the one on screen. */
   restore(session: WindowSession): void {
     if (session.tabs.length === 0) return;
-    const restored = session.tabs.map((t): Tab => ({
+    const asleep = (p: SessionPage): Tab => ({
       ...newTab(),
-      path: t.path,
-      wikiRoot: t.wikiRoot,
-      place: t.place,
-      asleep: { title: t.title },
+      path: p.path,
+      wikiRoot: p.wikiRoot,
+      place: p.place,
+      asleep: { title: p.title },
+    });
+    const restored = session.tabs.map((t): Tab => ({
+      ...asleep(t),
+      ...(t.side ? { side: asleep(t.side), sideFocused: t.side.focused, share: t.side.share } : {}),
     }));
     const active = restored[session.active] ?? newTab();
     this.tabs = restored.includes(active) ? restored : [...restored, active];
@@ -179,7 +227,7 @@ class TabStore {
   }
 
   async wakeActive(): Promise<void> {
-    if (this.active) await this.wake(this.active);
+    for (const t of this.shown) await this.wake(t);
   }
 
   /** Load a tab that was brought back but not shown yet. */
@@ -187,9 +235,9 @@ class TabStore {
     const { path, wikiRoot } = tab;
     if (!tab.asleep || path === null) return;
     const view = wikiRoot === null ? null : await wikis.open(wikiRoot);
-    if (!this.tabs.some((t) => t.id === tab.id)) {
+    if (!this.panes.some((t) => t.id === tab.id)) {
       // Closed while its wiki was opening.
-      if (view && !this.tabs.some((t) => t.wikiRoot === view.root)) wikis.release(view.root);
+      if (view) this.releaseWiki(view.root);
       return;
     }
     if (!tab.asleep) return;
@@ -209,10 +257,10 @@ class TabStore {
     // A specific page (a bookmark, a dragged-out tab): go to the tab already showing it, else open it.
     // Without one, go to any tab already showing this wiki.
     const existing = page
-      ? this.tabs.find((t) => samePath(t.path, page))
-      : this.tabs.find((t) => t.wikiRoot !== null && samePath(t.wikiRoot, root));
+      ? this.panes.find((t) => samePath(t.path, page))
+      : this.panes.find((t) => t.wikiRoot !== null && samePath(t.wikiRoot, root));
     if (existing) {
-      if (!opts.background) await this.activate(existing.id);
+      if (!opts.background) await this.goTo(existing);
       return;
     }
     const wasOpen = wikis.get(root) !== undefined;
@@ -237,18 +285,26 @@ class TabStore {
   }
 
   private async openFile(path: string, opts: { background?: boolean }): Promise<void> {
-    const existing = this.tabs.find((t) => samePath(t.path, path));
+    const existing = this.panes.find((t) => samePath(t.path, path));
     if (existing) {
-      if (!opts.background) await this.activate(existing.id);
+      if (!opts.background) await this.goTo(existing);
       return;
     }
     const view = wikis.containing(path);
     await this.load(this.targetTab(opts.background), path, null, view?.root ?? null);
   }
 
+  /** Go to the tab that holds `pane`, and to that half of it. */
+  private async goTo(pane: Tab): Promise<void> {
+    const tab = this.tabs.find((t) => t.id === pane.id || t.side?.id === pane.id);
+    if (!tab) return;
+    tab.sideFocused = tab.id !== pane.id;
+    await this.activate(tab.id);
+  }
+
   /** Reuse the active tab if it is empty, else add one. */
   private targetTab(background = false): Tab {
-    const current = this.active;
+    const current = this.current;
     if (current && current.path === null && !background) return current;
     return this.addTab(background);
   }
@@ -266,19 +322,23 @@ class TabStore {
   }
 
   private switchTo(id: number): void {
-    const current = this.active;
     this.notePlace();
-    if (current && this.view) current.scrollTop = this.view.scrollTop();
+    for (const t of this.shown) t.scrollTop = this.viewOf(t)?.scrollTop() ?? t.scrollTop;
     this.activeId = id;
+  }
+
+  /** The current tab just came on screen: put its pages where they were, loading any not loaded yet. */
+  private async show(): Promise<void> {
+    const shown = this.shown;
+    await tick();
+    for (const t of shown) if (!t.asleep) this.viewOf(t)?.afterRender({ scrollTop: t.scrollTop });
+    for (const t of shown) await this.wake(t);
   }
 
   async activate(id: number): Promise<void> {
     if (id === this.activeId) return this.wakeActive();
     this.switchTo(id);
-    const tab = this.active;
-    if (tab?.asleep) return this.wake(tab);
-    await tick();
-    if (tab) this.view?.afterRender({ scrollTop: tab.scrollTop });
+    await this.show();
   }
 
   async cycle(delta: 1 | -1): Promise<void> {
@@ -292,24 +352,94 @@ class TabStore {
     const i = this.tabs.findIndex((t) => t.id === id);
     const tab = this.tabs[i];
     if (!tab) return;
-    this.bump(tab);
-    this.seq.delete(tab.id);
-    this.reloadSeq.delete(tab.id);
-    this.detach(tab);
+    const closed = tab.side ? [tab, tab.side] : [tab];
+    for (const t of closed) this.forget(t);
     this.tabs.splice(i, 1);
-    if (tab.wikiRoot && !this.tabs.some((t) => t.wikiRoot !== null && samePath(t.wikiRoot, tab.wikiRoot))) {
-      wikis.release(tab.wikiRoot);
-    }
+    for (const t of closed) this.releaseWiki(t.wikiRoot);
     if (this.tabs.length === 0) this.tabs.push(newTab());
     if (id === this.activeId) {
       const next = this.tabs[Math.min(i, this.tabs.length - 1)];
       if (next) {
         this.activeId = next.id;
-        if (next.asleep) return this.wake(next);
-        await tick();
-        this.view?.afterRender({ scrollTop: next.scrollTop });
+        await this.show();
       }
     }
+  }
+
+  /** A page is closing: cancel what is in flight for it and stop watching its file. */
+  private forget(tab: Tab): void {
+    this.bump(tab);
+    this.seq.delete(tab.id);
+    this.reloadSeq.delete(tab.id);
+    this.detach(tab);
+  }
+
+  /** Let go of a wiki once no open page belongs to it. */
+  private releaseWiki(root: string | null): void {
+    if (root !== null && !this.panes.some((t) => samePath(t.wikiRoot, root))) wikis.release(root);
+  }
+
+  /** Read in the first pane or the side one. */
+  focusPane(side: boolean): void {
+    const tab = this.current;
+    if (tab?.side && tab.sideFocused !== side) tab.sideFocused = side;
+  }
+
+  /** Close one half of a split tab, which leaves the other, or a whole tab that is not split. */
+  async closePane(pane: Tab): Promise<void> {
+    const i = this.tabs.findIndex((t) => t.id === pane.id || t.side?.id === pane.id);
+    const tab = this.tabs[i];
+    if (!tab) return;
+    if (!tab.side) return this.close(tab.id);
+    const kept = pane.id === tab.id ? tab.side : tab;
+    const place = this.position(kept);
+    this.forget(pane);
+    tab.side = null;
+    tab.sideFocused = false;
+    if (kept !== tab) {
+      this.tabs[i] = kept;
+      if (this.activeId === tab.id) this.activeId = kept.id;
+    }
+    this.releaseWiki(pane.wikiRoot);
+    // The page is wider now, so its lines moved.
+    await tick();
+    if (place) this.viewOf(kept)?.afterRender({ restore: place });
+  }
+
+  /** Split the current tab in two with `path` on the side. If that page cannot be shown, the split goes away. */
+  private async split(tab: Tab, path: string, anchor: string | null, restore: ScrollAnchor | null): Promise<void> {
+    const place = this.position(tab);
+    tab.side = newTab();
+    tab.sideFocused = false;
+    const side = tab.side;
+    await tick();
+    if (place) this.viewOf(tab)?.afterRender({ restore: place });
+    const loading = this.load(side, path, anchor, this.wikiRootFor(tab, path), restore);
+    // Unless another page was asked for meanwhile, which then has the pane.
+    const token = this.seq.get(side.id);
+    const ok = await loading;
+    if (!ok && side.path === null && this.seq.get(side.id) === token) await this.closePane(side);
+  }
+
+  /** Open a page beside the one being read, in the other pane if there is one. The reader stays where they are. */
+  async openBeside(path: string, anchor: string | null = null): Promise<void> {
+    const tab = this.current;
+    if (!tab || tab.path === null) await this.open([{ path, kind: 'file' }]);
+    else if (tab.side) await this.navigate(tab.sideFocused ? tab : tab.side, path, anchor);
+    else await this.split(tab, path, anchor, null);
+  }
+
+  /** Split the current tab, with the same page on both sides, or go back to only the page being read. */
+  async toggleSplit(): Promise<void> {
+    const tab = this.current;
+    if (!tab) return;
+    if (tab.side) return this.closePane(tab.sideFocused ? tab : tab.side);
+    if (tab.path === null || !tab.doc) {
+      showToast('Open a page to read another beside it.');
+      return;
+    }
+    await this.split(tab, tab.path, null, this.position(tab));
+    if (tab.side) tab.sideFocused = true;
   }
 
   /** Stop watching the tab's current file. Wiki pages are covered by the wiki's own watcher. */
@@ -326,7 +456,7 @@ class TabStore {
       tab.back.push(here);
       tab.forward = [];
       await tick();
-      this.view?.afterRender({ anchor });
+      this.viewOf(tab)?.afterRender({ anchor });
       this.noteMissingAnchor(tab, anchor);
       return;
     }
@@ -436,10 +566,10 @@ class TabStore {
     if (read.file.encoding && moved) {
       showToast('This file is not UTF-8, so it is shown as Windows-1252 text.');
     }
-    if (this.isActive(tab)) {
+    if (this.viewOf(tab)) {
       await tick();
-      if (!this.live(tab, token) || !this.isActive(tab)) return true;
-      this.view?.afterRender(anchor ? { anchor } : restore ? { restore } : { scrollTop: 0 });
+      if (!this.live(tab, token)) return true;
+      this.viewOf(tab)?.afterRender(anchor ? { anchor } : restore ? { restore } : { scrollTop: 0 });
       this.noteMissingAnchor(tab, anchor);
     } else {
       tab.scrollTop = 0;
@@ -467,7 +597,7 @@ class TabStore {
     const token = this.bumpReload(tab);
     const still = (): boolean =>
       this.reloadSeq.get(tab.id) === token &&
-      this.tabs.some((t) => t.id === tab.id) &&
+      this.panes.some((t) => t.id === tab.id) &&
       tab.path === path &&
       tab.wikiRoot === wikiRoot;
     const read = await window.lectern.readDocument(path);
@@ -482,15 +612,15 @@ class TabStore {
     if (!still()) return;
     const before = tab.doc;
     const changed = before ? firstChangedLine(before.result.blocks, result.blocks) : null;
-    const anchor = this.isActive(tab) ? this.view?.captureAnchor() : undefined;
+    const anchor = this.position(tab);
     tab.gone = false;
     tab.error = null;
     tab.doc = { path: read.file.path, text: read.file.text, result, folder, allowRemote: remote };
-    if (!this.isActive(tab)) return;
+    if (!this.viewOf(tab)) return;
     await tick();
     // A change already on screen is highlighted where it is; one off screen waits for "Show change".
     const textChanged = before !== undefined && before !== null && before.text !== read.file.text;
-    this.view?.afterRender({
+    this.viewOf(tab)?.afterRender({
       ...(anchor ? { restore: anchor } : {}),
       ...(textChanged && changed !== null ? { flashLineInView: changed } : {}),
     });
@@ -498,7 +628,7 @@ class TabStore {
     // when there is a block to point at.
     if (opts.notify && before && before.text !== read.file.text) {
       if (changed !== null) {
-        showToast('Reloaded from disk.', 'Show change', () => this.view?.afterRender({ flashLine: changed }));
+        showToast('Reloaded from disk.', 'Show change', () => this.viewOf(tab)?.afterRender({ flashLine: changed }));
       } else {
         showToast('Reloaded from disk.');
       }
@@ -513,7 +643,7 @@ class TabStore {
       await wikis.loadChrome(owner);
       await this.reloadWiki(owner);
     }
-    for (const tab of this.tabs.filter((t) => !t.asleep && samePath(t.path, event.path))) {
+    for (const tab of this.panes.filter((t) => !t.asleep && samePath(t.path, event.path))) {
       if (event.kind === 'unlink') tab.gone = true;
       else await this.reload(tab, { notify: true });
     }
@@ -530,7 +660,7 @@ class TabStore {
 
   /** Re-render every open page of a wiki, keeping each reader's place. */
   private async reloadWiki(view: WikiView): Promise<void> {
-    const open = this.tabs.filter((t) => t.wikiRoot !== null && samePath(t.wikiRoot, view.root) && t.doc && !t.gone);
+    const open = this.panes.filter((t) => t.wikiRoot !== null && samePath(t.wikiRoot, view.root) && t.doc && !t.gone);
     await Promise.all(open.map((t) => this.reload(t, { notify: false })));
   }
 
@@ -551,7 +681,7 @@ class TabStore {
 
   /** Re-render every open document, for example when the remote-images setting changes. */
   async rerenderAll(): Promise<void> {
-    await Promise.all(this.tabs.filter((t) => t.doc).map((t) => this.reload(t, { notify: false })));
+    await Promise.all(this.panes.filter((t) => t.doc).map((t) => this.reload(t, { notify: false })));
   }
 }
 

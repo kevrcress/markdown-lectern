@@ -2,6 +2,7 @@
   import type { TocEntry } from '@lectern/renderer-core';
   import { onMount } from 'svelte';
   import type { RecentItem, SearchResult } from '../../shared/api';
+  import { whereTo, type Where } from '../links';
   import type { RecentPage } from '../state/tabs.svelte';
 
   interface Props {
@@ -15,7 +16,7 @@
     recentFiles: readonly RecentItem[];
     initialQuery: string;
     shortcut: (mac: string, other: string) => string;
-    onOpen: (result: SearchResult, newTab: boolean) => void;
+    onOpen: (result: SearchResult, where: Where) => void;
     onClose: () => void;
   }
 
@@ -113,9 +114,9 @@
     return () => window.clearTimeout(timer);
   });
 
-  function open(index: number, newTab: boolean): void {
+  function open(index: number, where: Where): void {
     const r = results[index];
-    if (r) onOpen(r, newTab);
+    if (r) onOpen(r, where);
   }
 
   function onKeydown(event: KeyboardEvent): void {
@@ -127,7 +128,7 @@
       selected = Math.max(selected - 1, 0);
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      open(selected, event.metaKey || event.ctrlKey);
+      open(selected, whereTo(event));
     } else if (event.key === 'Escape') {
       event.preventDefault();
       onClose();
@@ -198,7 +199,7 @@
           onmousemove={() => {
             selected = i;
           }}
-          onclick={(e) => open(i, e.metaKey || e.ctrlKey)}
+          onclick={(e) => open(i, whereTo(e))}
         >
           <span class="rk">{KIND_LABEL[r.kind]}</span>
           <span class="rt">{p.pre}<mark>{p.hit}</mark>{p.post}</span>

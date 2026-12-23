@@ -3,12 +3,14 @@
   import { DocFinder, type FindState } from '../find';
 
   interface Props {
+    /** The document to search: the page being read. */
+    root: HTMLElement | null;
     /** Changes whenever the document re-renders (live reload, navigation), so matches are found again. */
     docKey: string;
     onClose: () => void;
   }
 
-  let { docKey, onClose }: Props = $props();
+  let { root, docKey, onClose }: Props = $props();
 
   // Find in page isn't in the design; this bar reuses the chrome's colours, borders and buttons.
   const finder = new DocFinder();
@@ -16,16 +18,13 @@
   let text = $state('');
   let result = $state<FindState>({ matches: 0, active: 0 });
 
-  function root(): HTMLElement | null {
-    return document.querySelector<HTMLElement>('.doc-body');
-  }
-
   // Search as you type, and again whenever the document changes underneath.
   $effect(() => {
     const q = text;
+    const el = root;
     void docKey;
     const timer = window.setTimeout(() => {
-      result = finder.search(root(), q);
+      result = finder.search(el, q);
     }, 80);
     return () => window.clearTimeout(timer);
   });
