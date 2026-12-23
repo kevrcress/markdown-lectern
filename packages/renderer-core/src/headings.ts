@@ -2,19 +2,26 @@ import type { MarkdownIt } from 'markdown-it';
 import { splitFrontMatter } from './frontmatter';
 import { createMarkdown } from './markdown/create';
 import type { RenderEnv } from './markdown/env';
+import { collectLinks, type RawLink } from './markdown/links';
 import type { TocEntry } from './types';
 
 let md: MarkdownIt | null = null;
+
+export type { RawLink };
 
 export interface DocumentOutline {
   readonly title: string | null;
   readonly headings: readonly TocEntry[];
   /** Body text with Markdown syntax mostly stripped, for full-text search. */
   readonly text: string;
+  /** Links that could lead to a file (not web links or `#anchors`), unresolved, for the link index. */
+  readonly links: readonly RawLink[];
+  /** `src` of every image, as written. */
+  readonly images: readonly string[];
 }
 
 /**
- * Parse a document for search indexing without rendering, highlighting or sanitizing.
+ * Parse a document for the search and link indexes without rendering, highlighting or sanitizing.
  * Needs no DOM, so the Electron main process can call it. Heading ids match {@link render}.
  */
 export function extractOutline(markdown: string): DocumentOutline {
@@ -47,5 +54,6 @@ export function extractOutline(markdown: string): DocumentOutline {
     title: headings.find((h) => h.level === 1)?.text ?? null,
     headings,
     text: parts.join(' ').replace(/\s+/g, ' ').trim(),
+    ...collectLinks(tokens),
   };
 }

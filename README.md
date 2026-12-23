@@ -145,6 +145,19 @@ The request sends nothing about you or your files: no cookies, not even which ve
 
 In an open folder, **Recently changed** in the sidebar lists the five pages edited most recently, newest first, with how long ago each changed. It updates as files are saved, added or deleted. Click the heading to fold it away.
 
+### Linked from
+
+At the bottom of each page in an open folder, **Linked from** lists the other pages that link to it, with the words around each link. Click one to open it, or ⌘ / Ctrl-click to open it in a new tab. The list follows your edits, and it counts every kind of link Lectern follows between pages: Markdown links, `[[wiki links]]` and links in HTML. It is not printed or exported.
+
+### Link map
+
+**View › Link Map** (⇧⌘M / Ctrl+Shift+M), or the button beside the wiki's name in the sidebar, draws the whole wiki: each dot is a page, larger the more links it has, and each line is a link. The page you are reading is ringed.
+
+- **Open a page:** click its dot. ⌘ / Ctrl-click opens it in a new tab and leaves the map up. Point at a dot to see its name and what it links to.
+- **Find a page:** type part of its title. Matches light up, and Enter opens the first one.
+- **Around this page** shows only the page you are reading and the pages it links to or is linked from. **Whole wiki** goes back.
+- **Zoom and move:** **+** and **−** or a pinch zoom, dragging, scrolling or the arrow keys move, and **0** fits everything in the window. Esc closes the map.
+
 ### Tabs and windows
 
 - **New tab** (⌘T / Ctrl+T) shows the start screen. **Close tab** is ⌘W / Ctrl+W, and closing the last tab leaves the start screen.
@@ -484,6 +497,7 @@ A link written as `[[1]](https://…)` stays an ordinary link whose text is `[1]
 | Focus mode                         | ⌘.           | Ctrl+.                    |
 | Open in editor                     | ⌘E           | Ctrl+E                    |
 | Bookmark page (or remove bookmark) | ⌘D           | Ctrl+D                    |
+| Link map                           | ⇧⌘M          | Ctrl+Shift+M              |
 | Theme panel                        | ⌘,           | Ctrl+,                    |
 | Next / previous heading            | ⌥↓ / ⌥↑      | Alt+↓ / Alt+↑             |
 | Back / forward                     | ⌘[ / ⌘]      | Alt+← / Alt+→             |
@@ -547,7 +561,7 @@ npm run test:e2e
 ```
 
 - `packages/renderer-core/test/`: every element in the design's rendering list, hostile HTML, theme parsing and fallback, preset contrast, Azure DevOps names, tree order and link resolution against `fixtures/sample-wiki`, and GitHub wiki links against `fixtures/github-wiki`
-- `src/**/*.test.ts`: asset URLs, granted folders, path acceptance, editor command parsing, wiki scanning and quick-open ranking
+- `src/**/*.test.ts`: asset URLs, granted folders, path acceptance, editor command parsing, wiki scanning, quick-open ranking, the link index and the link map's layout data
 - `e2e/smoke.spec.ts`: launches the built app against a throwaway profile (`LECTERN_USER_DATA`) and checks the wiki tree, navigation, Mermaid, external links, quick open, themes, theme editing, keyboard navigation and the narrow-window drawer
 - `e2e/folder-readme.spec.ts`: a folder's README opens as the folder's page, and **View › Use README as Folder Page** lists READMEs as pages again
 - `e2e/live-reload.spec.ts` and `e2e/github-wiki.spec.ts`: on copies of the fixtures, an on-screen edit is highlighted in place; a GitHub wiki opens on Home with its sidebar and footer, `[[Page]]` links open pages wherever they live, and editing `_Footer.md` updates the open page
@@ -557,6 +571,7 @@ npm run test:e2e
 - `e2e/math.spec.ts`: formulas are laid out in the theme's colour, and dollar amounts stay text
 - `e2e/system-theme.spec.ts`: the theme follows the system light or dark mode, and picking a theme sets the current mode's
 - `e2e/recent-changes.spec.ts`: recently changed pages are listed newest first and follow edits and deletions
+- `e2e/backlinks.spec.ts`: **Linked from** lists the pages linking to a page and follows edits and new pages; the link map opens pages from a dot or a search, narrows to the current page, and closes with Esc
 - `e2e/image-zoom.spec.ts`: a click or Enter enlarges an image or a diagram (sharp, in the theme's colours, above everything else), keys, pinch and dragging zoom and pan, Esc and the close button put focus back, and an image inside a link follows the link
 - `e2e/update-notice.spec.ts`: against a local stand-in for GitHub, nothing is asked until the setting is turned on; then a newer release is announced with only a fixed User-Agent sent, **Download** opens the release page, and turning the setting off hides the notice and stops the check; offline, nothing shows
 - `e2e/cli.spec.ts`: the packaged macOS app carries the `lectern` script, which finds the app through a link and refuses paths that are not Markdown or folders (`src/main/cli.test.ts` covers the script, installing and removing the link, and the Windows `lectern.cmd`)

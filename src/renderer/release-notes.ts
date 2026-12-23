@@ -17,6 +17,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '0.12.0',
+    date: '2026-12-23',
+    changes: [
+      'Linked from: the bottom of each page in a folder or wiki lists the pages that link to it, with the words around each link. Click one to go there.',
+      'Link map: see how the pages of a wiki connect, for the whole wiki or just around the page you are reading. Open it with View › Link Map or the button beside the wiki’s name, and click a page to go to it.',
+    ],
+  },
+  {
     version: '0.11.0',
     date: '2026-12-22',
     changes: [

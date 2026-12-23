@@ -5,6 +5,7 @@
   import type { ContextMenuItem, MenuCommand, OpenTarget, SearchResult, ThemeEntry, UpdateInfo } from '../shared/api';
   import DocView from './components/DocView.svelte';
   import FindBar from './components/FindBar.svelte';
+  import LinkMap from './components/LinkMap.svelte';
   import QuickOpen from './components/QuickOpen.svelte';
   import Rail from './components/Rail.svelte';
   import StartView from './components/StartView.svelte';
@@ -36,6 +37,7 @@
   /** Quick open: null when closed, else the query it opened with. */
   let quickQuery = $state<string | null>(null);
   let finding = $state(false);
+  let mapOpen = $state(false);
   /** Colour being dragged in the theme panel's picker, shown live before it is saved. */
   let preview = $state<Partial<Record<TokenName, string>>>({});
   /** Focus mode hides the rail and fades the top bar; `peek` reveals the bar when the pointer nears the top. */
@@ -580,6 +582,17 @@
     else void tabs.navigate(tab, path, null);
   }
 
+  function toggleLinkMap(): void {
+    if (!activeWiki) showToast('Open a folder or wiki to see how its pages link.');
+    else mapOpen = !mapOpen;
+  }
+
+  // The map belongs to one wiki: it closes when that is no longer the one being read.
+  $effect(() => {
+    void activeWiki?.root;
+    mapOpen = false;
+  });
+
   async function openInEditor(): Promise<void> {
     const path = tabs.active?.path;
     if (!path) return;
@@ -657,6 +670,9 @@
       case 'focus-mode':
         toggleFocus();
         break;
+      case 'link-map':
+        toggleLinkMap();
+        break;
       case 'find':
         finding = !finding;
         break;
@@ -712,6 +728,7 @@
       window.lectern.onOpenPaths((targets) => void tabs.open(targets)),
       window.lectern.onWikiUpdate((snapshot) => void tabs.handleWikiUpdate(snapshot)),
       window.lectern.onWikiRecent((recent) => wikis.setRecent(recent)),
+      window.lectern.onWikiLinks(() => wikis.linksVersion++),
       window.lectern.onFsEvent((e) => void tabs.handleFsEvent(e)),
       window.lectern.onThemes((themes) => {
         ui.themes = themes;
@@ -791,6 +808,7 @@
         if (ui.persisted.pinned.some((p) => p.path === activeWiki.root)) window.lectern.unpin(activeWiki.root);
         else window.lectern.pin({ path: activeWiki.root, title: activeWiki.title });
       }}
+      onLinkMap={toggleLinkMap}
       bookmarks={wikiBookmarks}
       onPathMenu={(path, kind, event) => void showPathMenu(event, { path, kind, wikiRoot: activeWiki?.root ?? null })}
     />
@@ -856,6 +874,7 @@
           wiki={activeWiki}
           {onInternal}
           onAttachment={(target) => void openAttachment(target)}
+          onOpenPage={openWikiPage}
           onLoadImages={loadImages}
           onSearch={(q) => openQuick(q)}
           bind:activeHeading
@@ -919,6 +938,19 @@
         {shortcut}
         onOpen={onQuickResult}
         onClose={closeQuick}
+      />
+    {/if}
+
+    {#if mapOpen && activeWiki && theme}
+      <LinkMap
+        wiki={activeWiki}
+        currentPath={active?.path ?? null}
+        {theme}
+        onOpen={openWikiPage}
+        onClose={() => {
+          mapOpen = false;
+          docView?.focus();
+        }}
       />
     {/if}
 

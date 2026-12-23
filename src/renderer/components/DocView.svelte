@@ -9,6 +9,7 @@
   import type { WikiView } from '../state/wikis.svelte';
   import { showToast } from '../state/ui.svelte';
   import { markZoomable, zoomItem, zoomTarget, type ZoomItem } from '../zoom';
+  import Backlinks from './Backlinks.svelte';
   import ZoomView from './ZoomView.svelte';
 
   interface Props {
@@ -20,6 +21,8 @@
     onInternal: (target: string, anchor: string | null, newTab: boolean) => void;
     /** A link to a local file that is not a Markdown page. */
     onAttachment: (target: string) => void;
+    /** Open a page from the "Linked from" list. */
+    onOpenPage: (path: string, newTab: boolean) => void;
     onLoadImages: () => void;
     /** "Search for …" on the broken-link popover. */
     onSearch: (query: string) => void;
@@ -36,6 +39,7 @@
     wiki,
     onInternal,
     onAttachment,
+    onOpenPage,
     onLoadImages,
     onSearch,
     activeHeading = $bindable(0),
@@ -363,6 +367,9 @@
         <!-- eslint-disable-next-line svelte/no-at-html-tags -->
         {@html tab.doc.result.html}
       </div>
+      {#if wiki && tab.path}
+        <Backlinks {wiki} path={tab.path} onOpen={onOpenPage} />
+      {/if}
     </article>
     {#if popover}
       <div

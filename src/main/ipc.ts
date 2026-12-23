@@ -47,7 +47,7 @@ import {
 import { duplicateTheme, listThemes, setThemeToken, themeFile, themesDir } from './themes';
 import { currentUpdate } from './update';
 import { unwatchFile, watchFile } from './watch';
-import { closeWiki, openWiki, searchWiki } from './wiki';
+import { backlinks, closeWiki, openWiki, searchWiki, wikiGraph } from './wiki';
 import { grantedSession, parseSession } from './session';
 import { createWindow, popupAppMenu, setSession, takePending, takeSession } from './windows';
 
@@ -196,6 +196,8 @@ export function registerIpc(): void {
   ipcMain.handle(IPC.wikiOpen, (event, root: unknown) => openWiki(event.sender, root));
   ipcMain.on(IPC.wikiClose, (event, root: unknown) => closeWiki(event.sender, root));
   ipcMain.handle(IPC.search, (_event, root: unknown, q: unknown) => searchWiki(root, q));
+  ipcMain.handle(IPC.backlinks, (_event, root: unknown, page: unknown) => backlinks(root, page));
+  ipcMain.handle(IPC.wikiGraph, (_event, root: unknown) => wikiGraph(root));
   // Recent and pinned entries let a later session reopen a path without a dialog, so they are only
   // accepted for paths the user has already granted in this session.
   const grantedItem = (item: unknown): boolean =>
