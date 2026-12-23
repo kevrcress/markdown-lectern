@@ -17,6 +17,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '0.14.0',
+    date: '2026-12-23',
+    changes: [
+      'Hold the pointer over a link to see where it goes before following it: the start of the page or section, a footnote’s text, or a website’s address. Links to missing pages say so.',
+      'The same card appears when you reach a link with the keyboard. Esc closes it.',
+    ],
+  },
+  {
     version: '0.13.0',
     date: '2026-12-23',
     changes: [

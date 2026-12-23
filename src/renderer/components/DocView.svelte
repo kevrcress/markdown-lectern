@@ -10,6 +10,7 @@
   import { showToast } from '../state/ui.svelte';
   import { markZoomable, zoomItem, zoomTarget, type ZoomItem } from '../zoom';
   import Backlinks from './Backlinks.svelte';
+  import LinkPreview from './LinkPreview.svelte';
   import ZoomView from './ZoomView.svelte';
 
   interface Props {
@@ -391,6 +392,16 @@
         <Backlinks {wiki} path={tab.path} onOpen={onOpenPage} />
       {/if}
     </article>
+    {#if scroller && body}
+      <LinkPreview
+        {scroller}
+        {body}
+        docKey={tab.doc.result.html}
+        inWiki={wiki !== undefined}
+        off={popover !== null || zoom !== null}
+        {shortTarget}
+      />
+    {/if}
     {#if popover}
       <div
         class="linkpop"

@@ -149,6 +149,17 @@ In an open folder, **Recently changed** in the sidebar lists the five pages edit
 
 At the bottom of each page in an open folder, **Linked from** lists the other pages that link to it, with the words around each link. Click one to open it, or ⌘ / Ctrl-click to open it in a new tab. The list follows your edits, and it counts every kind of link Lectern follows between pages: Markdown links, `[[wiki links]]` and links in HTML. It is not printed or exported.
 
+### Link previews
+
+Hold the pointer over a link for a moment, or reach it with Tab, and a card shows where it goes before you follow it:
+
+- **Another page:** its title and opening text, or the start of the section when the link points to a heading.
+- **A footnote:** its text.
+- **A website:** its address. Lectern does not contact the site.
+- **A missing page:** the path the link points to.
+
+Cards show words only, without images. Esc closes one, and screen readers read it as the link's description.
+
 ### Link map
 
 **View › Link Map** (⇧⌘M / Ctrl+Shift+M), or the button beside the wiki's name in the sidebar, draws the whole wiki: each dot is a page, larger the more links it has, and each line is a link. The page you are reading is ringed.
@@ -526,7 +537,7 @@ Documents are untrusted input.
 
 - **Renderer isolation:** `contextIsolation`, `sandbox` and no `nodeIntegration`. The page reaches the main process only through the typed `window.lectern` bridge (`LecternApi` in `src/shared/api.ts`).
 - **Content Security Policy:** scripts only from the app itself (no inline scripts, no `eval`). Inline styles are allowed because Mermaid writes `<style>` into its SVG. See `contentSecurityPolicy` in `src/shared/csp.ts`.
-- **Sanitizing:** all rendered HTML goes through DOMPurify. Scripts, event handlers, iframes, forms, `<style>` and `style` attributes are removed, as are `popover`, `popovertarget`, `command`, `commandfor` and `inert`, which could put document content above the app's own UI. Raw HTML may use only the class names the renderer itself emits, so a document cannot imitate the app's own UI.
+- **Sanitizing:** all rendered HTML goes through DOMPurify. Scripts, event handlers, iframes, forms, `<style>` and `style` attributes are removed, as are `popover`, `popovertarget`, `command`, `commandfor` and `inert`, which could put document content above the app's own UI. Raw HTML may use only the class names the renderer itself emits, so a document cannot imitate the app's own UI. The card over a link goes through the same sanitizer, then loses its images, links and ids, so pointing at a link never loads or runs anything.
 - **Links:** nothing in a document can navigate the window. `http` and `https` links open in your browser. Every other scheme (`javascript:`, `file:`, `mailto:`…) is blocked.
 - **Linked files:** a link to a local file opens in its default app only for types that are just viewed (PDFs, images, audio, video, text, and Office files without macros; see `src/main/attachments.ts`), and only inside folders you opened. Programs, scripts, archives and web pages are never launched; the app offers to show them in Finder or File Explorer instead.
 - **Files:** the renderer can read only inside folders you opened (a file's folder, or a wiki root). The check runs in the main process on the canonical path (symlinks, `..` and letter case resolved by the file system), compared exactly, so a symlink inside a wiki that points elsewhere is refused. Wiki indexing and `.order` files follow the same rule, and `.order` files, indexed pages and indexed text all have size limits. Local images come through the `lectern-asset:` protocol under the same rule.
@@ -584,6 +595,7 @@ npm run test:e2e
 - `e2e/recent-changes.spec.ts`: recently changed pages are listed newest first and follow edits and deletions
 - `e2e/backlinks.spec.ts`: **Linked from** lists the pages linking to a page and follows edits and new pages; the link map opens pages from a dot or a search, narrows to the current page, and closes with Esc
 - `e2e/split-view.spec.ts`: a link, a sidebar page or **Split View** opens a second page beside the first, with its own history, scroll position and live reload; find, the sidebar, F6, **Close Tab** and printing act on the side being read; the divider resizes, and the split comes back after a restart
+- `e2e/link-preview.spec.ts`: hovering or tabbing to a link shows the start of its page or section, a footnote's text, a website's address or that the page is missing, with nothing in the card that loads or can be clicked; Esc, scrolling and following the link close it
 - `e2e/image-zoom.spec.ts`: a click or Enter enlarges an image or a diagram (sharp, in the theme's colours, above everything else), keys, pinch and dragging zoom and pan, Esc and the close button put focus back, and an image inside a link follows the link
 - `e2e/update-notice.spec.ts`: against a local stand-in for GitHub, nothing is asked until the setting is turned on; then a newer release is announced with only a fixed User-Agent sent, **Download** opens the release page, and turning the setting off hides the notice and stops the check; offline, nothing shows
 - `e2e/cli.spec.ts`: the packaged macOS app carries the `lectern` script, which finds the app through a link and refuses paths that are not Markdown or folders (`src/main/cli.test.ts` covers the script, installing and removing the link, and the Windows `lectern.cmd`)
