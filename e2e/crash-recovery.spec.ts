@@ -19,7 +19,9 @@ test.beforeEach(async () => {
   const page = await app.firstWindow();
   await expect(page.locator('.doc-body h1').first()).toHaveText('Platform Wiki');
   // A second tab, opened after launch, so more than the launch path has to come back.
-  await page.getByRole('button', { name: 'Glossary', exact: true }).click({ modifiers: ['ControlOrMeta'] });
+  // In the page tree: "Recently changed" may list the page too.
+  const tree = page.getByRole('navigation', { name: 'Pages and headings' });
+  await tree.getByRole('button', { name: 'Glossary', exact: true }).click({ modifiers: ['ControlOrMeta'] });
   await expect(page.getByRole('tab')).toHaveCount(2);
 });
 
