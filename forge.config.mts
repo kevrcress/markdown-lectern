@@ -78,6 +78,8 @@ const config: ForgeConfig = {
         },
       ],
     },
+    // The `lectern` terminal command (macOS). Windows writes its own lectern.cmd at install (src/main/squirrel.ts).
+    ...(process.platform === 'darwin' ? { extraResource: ['build/cli/lectern'] } : {}),
     ...macSign,
     ...macNotarize,
     ...windowsSign,

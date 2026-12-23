@@ -16,6 +16,8 @@ export interface MenuActions {
   setShowHiddenFolders(on: boolean): void;
   setFolderReadmeAsPage(on: boolean): void;
   setReopenTabs(on: boolean): void;
+  installCli(): void;
+  removeCli(): void;
 }
 
 function send(command: MenuCommand): void {
@@ -27,7 +29,16 @@ function cmd(label: string, command: MenuCommand, accelerator?: string, enabled 
   return { label, ...(accelerator ? { accelerator } : {}), enabled, click: () => send(command) };
 }
 
-export function buildMenu(settings: Settings, actions: MenuActions, dev: boolean): void {
+/**
+ * `cliLinked`: whether /usr/local/bin/lectern links to our script, or null to leave the terminal command's
+ * items out (development builds, Windows).
+ */
+export function buildMenu(
+  settings: Settings,
+  actions: MenuActions,
+  dev: boolean,
+  cliLinked: boolean | null = null,
+): void {
   const mac = process.platform === 'darwin';
   const template: MenuItemConstructorOptions[] = [];
 
@@ -38,6 +49,14 @@ export function buildMenu(settings: Settings, actions: MenuActions, dev: boolean
         { role: 'about' },
         { type: 'separator' },
         { label: 'Open Settings File', click: actions.openSettingsFile },
+        ...(cliLinked === null
+          ? []
+          : [
+              { type: 'separator' as const },
+              cliLinked
+                ? { label: "Remove 'lectern' Command…", click: actions.removeCli }
+                : { label: "Install 'lectern' Command…", click: actions.installCli },
+            ]),
         { type: 'separator' },
         { role: 'services' },
         { type: 'separator' },

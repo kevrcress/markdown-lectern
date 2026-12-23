@@ -1,6 +1,7 @@
 import { app, BrowserWindow, nativeTheme, shell } from 'electron';
 import path from 'node:path';
 import { IPC } from '../shared/api';
+import { cliLinked, installCliCommand, removeCliCommand } from './cli-menu';
 import { acceptTargets, pathArgs } from './files';
 import { registerIpc, showOpenDialog, showOpenFolderDialog } from './ipc';
 import { buildMenu, type MenuActions } from './menu';
@@ -107,15 +108,25 @@ function start(): void {
       setShowHiddenFolders: (on) => updateSettings({ showHiddenFolders: on }),
       setFolderReadmeAsPage: (on) => updateSettings({ folderReadmeAsPage: on }),
       setReopenTabs: (on) => updateSettings({ reopenTabs: on }),
+      installCli: () => void installCliCommand(targetWindow()).then(refreshMenu),
+      removeCli: () => void removeCliCommand(targetWindow()).then(refreshMenu),
     };
-    buildMenu(getSettings(), actions, Boolean(DEV_URL));
+    // Whether /usr/local/bin/lectern is ours decides which of Install / Remove the app menu shows.
+    let linked: boolean | null = null;
+    const rebuild = (): void => buildMenu(getSettings(), actions, Boolean(DEV_URL), linked);
+    async function refreshMenu(): Promise<void> {
+      linked = await cliLinked().catch(() => null);
+      rebuild();
+    }
+    rebuild();
+    void refreshMenu();
 
     onSettings((settings) => {
       setRemoteImagesAllowed(settings.loadRemoteImages);
       void setShowHiddenFolders(settings.showHiddenFolders);
       setFolderReadmeAsPage(settings.folderReadmeAsPage);
       if (!settings.reopenTabs) saveSessions([]);
-      buildMenu(settings, actions, Boolean(DEV_URL));
+      rebuild();
       broadcast(IPC.settings, settings);
     });
     onState((state) => {

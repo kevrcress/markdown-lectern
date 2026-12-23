@@ -1,0 +1,81 @@
+#!/bin/sh
+# lectern: open Markdown files and folders in Markdown Lectern from the terminal (macOS).
+#
+#   lectern                    open the app
+#   lectern notes.md docs/     open a file and a folder
+#
+# Installed by Markdown Lectern › Install 'lectern' Command…, which links /usr/local/bin/lectern to this
+# script inside the app. It hands the paths to the app with `open`, so it returns at once.
+#
+# LECTERN_APP overrides the app to open (default: the app this script is inside).
+# LECTERN_DRY_RUN=1 prints the open command instead of running it (used by the tests).
+
+set -u
+
+usage() {
+  echo "Usage: lectern [file.md | folder]..."
+  echo "Opens Markdown files (.md, .markdown, .mdown, .mkd) and folders in Markdown Lectern."
+}
+
+# Follow links (such as /usr/local/bin/lectern) to the real script, then go up to the .app bundle.
+self=$0
+while [ -L "$self" ]; do
+  target=$(readlink "$self")
+  case $target in
+    /*) self=$target ;;
+    *) self=$(dirname "$self")/$target ;;
+  esac
+done
+app=${LECTERN_APP:-$(cd "$(dirname "$self")/../.." 2>/dev/null && pwd)}
+
+case $app in
+  *.app) ;;
+  *)
+    echo "lectern: can't find Markdown Lectern.app (this script is not inside the app)." >&2
+    exit 1
+    ;;
+esac
+
+failed=0
+for arg in "$@"; do
+  case $arg in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    -*)
+      echo "lectern: unknown option: $arg" >&2
+      usage >&2
+      exit 1
+      ;;
+  esac
+  if [ ! -e "$arg" ]; then
+    echo "lectern: no such file or folder: $arg" >&2
+    failed=1
+  elif [ ! -d "$arg" ]; then
+    lower=$(printf '%s' "$arg" | tr '[:upper:]' '[:lower:]')
+    case $lower in
+      *.md | *.markdown | *.mdown | *.mkd) ;;
+      *)
+        echo "lectern: not a Markdown file or a folder: $arg" >&2
+        failed=1
+        ;;
+    esac
+  fi
+done
+[ "$failed" -eq 0 ] || exit 1
+
+# Absolute paths, so the app does not depend on this shell's folder.
+for arg in "$@"; do
+  shift
+  case $arg in
+    /*) set -- "$@" "$arg" ;;
+    *) set -- "$@" "$PWD/$arg" ;;
+  esac
+done
+
+if [ "${LECTERN_DRY_RUN:-}" = 1 ]; then
+  printf '%s\n' open -a "$app" "$@"
+  exit 0
+fi
+exec open -a "$app" "$@"
