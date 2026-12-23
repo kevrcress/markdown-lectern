@@ -17,6 +17,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '0.17.1',
+    date: '2026-12-23',
+    changes: [
+      'What’s new lists every version since the last one you closed. If you had never closed it, it showed only the newest version.',
+      'Wiki Health and the link map have a Back to page button at the top left, and their titles no longer sit under the Mac window buttons.',
+      'Buttons at the top of Wiki Health, the link map and enlarged images always react to a click; some spots could move the window instead.',
+    ],
+  },
+  {
     version: '0.17.0',
     date: '2026-12-23',
     changes: [
@@ -146,14 +155,29 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
   },
 ];
 
+/** Compare two versions by their numbers: negative when `a` is older. A suffix such as `-beta` is ignored. */
+function compareVersions(a: string, b: string): number {
+  const numbers = (v: string): number[] => (v.split(/[-+]/)[0] ?? '').split('.').map((n) => Number(n) || 0);
+  const [x, y] = [numbers(a), numbers(b)];
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] ?? 0) - (y[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
 /**
- * The releases to show automatically: every release newer than the one last dismissed. Nothing when the newest
- * release was dismissed. When the dismissed version is unknown (first run, or notes since removed), only the
- * newest release, so a first run is not a wall of history.
+ * The releases to show automatically: every one newer than the one last dismissed (`seen`). Before anything was
+ * dismissed, every one since the version the app was first run at (`first`), so a first run is not a wall of
+ * history. With neither known, the app was in use before `first` was recorded and no notes were ever dismissed:
+ * then all of them are unread.
  */
-export function unseenReleases(notes: readonly ReleaseNote[], seen: string | null): readonly ReleaseNote[] {
-  const latest = notes[0];
-  if (!latest || seen === latest.version) return [];
-  const at = seen === null ? -1 : notes.findIndex((n) => n.version === seen);
-  return at > 0 ? notes.slice(0, at) : [latest];
+export function unseenReleases(
+  notes: readonly ReleaseNote[],
+  seen: string | null,
+  first: string | null,
+): readonly ReleaseNote[] {
+  if (seen !== null) return notes.filter((n) => compareVersions(n.version, seen) > 0);
+  if (first !== null) return notes.filter((n) => compareVersions(n.version, first) >= 0);
+  return notes;
 }

@@ -440,6 +440,22 @@
 
 <dialog class="zoom-view link-map" bind:this={dialog} aria-label="Link map of {wiki.title}" onclose={onClose}>
   <div class="zoom-bar">
+    <button class="ibtn zoom-back" title="Back to the page (Esc)" onclick={() => dialog?.close()}>
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.6"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M13 8H3m4.5-4.5L3 8l4.5 4.5" />
+      </svg>
+      Back to page
+    </button>
     <span class="zoom-name">{wiki.title}</span>
     <span class="map-summary" role="status">{graph ? summary + note : ''}</span>
     <div class="map-scope" role="group" aria-label="Pages shown">
@@ -454,7 +470,6 @@
     <button class="ibtn" aria-label="Zoom out" title="Zoom out (−)" onclick={() => zoomBy(0.8)}>−</button>
     <button class="ibtn" aria-label="Zoom in" title="Zoom in (+)" onclick={() => zoomBy(1.25)}>+</button>
     <button class="ibtn" title="Fit to window (0)" onclick={fit}>Fit</button>
-    <button class="ibtn" aria-label="Close" title="Close (Esc)" onclick={() => dialog?.close()}>✕</button>
   </div>
   <div class="map-body">
     <!-- Arrow keys pan, +, − and 0 zoom (handled above); pages are reached with the keyboard through the search. -->

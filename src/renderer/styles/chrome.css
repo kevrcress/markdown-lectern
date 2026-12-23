@@ -792,6 +792,17 @@
   color: var(--heading);
   font-size: 14px;
 }
+/* Clear of the window's own buttons (.lights in the top bar). */
+.os-mac .zoom-bar {
+  padding-left: 80px;
+}
+.zoom-bar .zoom-back {
+  flex: none;
+  gap: 6px;
+  margin-right: 8px;
+  padding: 0 10px;
+  font-size: 13px;
+}
 .zoom-bar .ibtn:focus-visible,
 .zoom-stage:focus-visible {
   outline: 2px solid var(--accent);
@@ -1083,9 +1094,21 @@
   color: var(--warn-text);
   font-size: 12px;
 }
-.health .zoom-bar {
+/* In a narrow window the buttons go on to a second row. */
+.health .zoom-bar,
+.link-map .zoom-bar {
+  box-sizing: border-box;
   height: auto;
   min-height: 44px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  padding-bottom: 7px;
+}
+.health .zoom-name,
+.link-map .zoom-name {
+  flex-basis: 110px;
+}
+.health .zoom-bar .map-scope {
   flex-wrap: wrap;
 }
 .health .zoom-bar .count {

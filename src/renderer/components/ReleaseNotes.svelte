@@ -4,16 +4,18 @@
   interface Props {
     /** The newest release whose notes were dismissed (persisted state). */
     seen: string | null;
+    /** The version the app was first run at, when known (persisted state). */
+    first: string | null;
     /** The running app's version, for the "What's new" link. */
     version: string | undefined;
   }
 
-  let { seen, version }: Props = $props();
+  let { seen, first, version }: Props = $props();
 
   /** Opened again from the "What's new" link: shows every release, until closed. */
   let reopened = $state(false);
 
-  const unseen = $derived(unseenReleases(RELEASE_NOTES, seen));
+  const unseen = $derived(unseenReleases(RELEASE_NOTES, seen, first));
   const shown = $derived(reopened ? RELEASE_NOTES : unseen);
 
   function close(): void {
@@ -33,6 +35,7 @@
   <section class="release-notes" aria-labelledby="release-notes-h">
     <div class="release-notes-head">
       <h2 id="release-notes-h">What's new</h2>
+      {#if shown.length > 1}<span class="release-count">{shown.length} versions, newest first</span>{/if}
       <button class="ibtn release-notes-close" aria-label="Dismiss release notes" title="Dismiss" onclick={close}>
         <svg
           width="10"
@@ -47,16 +50,18 @@
         </svg>
       </button>
     </div>
-    {#each shown as note (note.version)}
-      <div class="release">
-        <h3>Version {note.version} <span>{formatDate(note.date)}</span></h3>
-        <ul>
-          {#each note.changes as change, i (i)}
-            <li>{change}</li>
-          {/each}
-        </ul>
-      </div>
-    {/each}
+    <div class="release-list">
+      {#each shown as note (note.version)}
+        <div class="release">
+          <h3>Version {note.version} <span>{formatDate(note.date)}</span></h3>
+          <ul>
+            {#each note.changes as change, i (i)}
+              <li>{change}</li>
+            {/each}
+          </ul>
+        </div>
+      {/each}
+    </div>
   </section>
 {:else if RELEASE_NOTES.length > 0}
   <p class="release-notes-reopen">

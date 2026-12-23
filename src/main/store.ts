@@ -30,6 +30,7 @@ const DEFAULT_STATE: PersistedState = {
   bookmarks: [],
   wikiTheme: {},
   releaseNotesSeen: null,
+  firstVersion: null,
 };
 const MAX_RECENT = 40;
 const MAX_BOOKMARKS = 500;
@@ -180,6 +181,7 @@ function parseState(raw: unknown): PersistedState {
     bookmarks: bookmarks.slice(0, MAX_BOOKMARKS),
     wikiTheme,
     releaseNotesSeen: parseVersion(raw['releaseNotesSeen']),
+    firstVersion: parseVersion(raw['firstVersion']),
   };
 }
 
@@ -196,7 +198,10 @@ const stateListeners = new Set<(s: PersistedState) => void>();
 
 export function loadStore(): void {
   settings = parseSettings(readJson('settings.json'));
-  state = parseState(readJson('state.json'));
+  const saved = readJson('state.json');
+  state = parseState(saved);
+  // Nothing saved yet: a first run, which has no earlier release notes to catch up on.
+  if (saved === null) updateState({ firstVersion: parseVersion(app.getVersion()) });
   // Create settings.json with defaults so "Open Settings File" has something to open.
   if (readJson('settings.json') === null) writeJson('settings.json', settings);
   settingsWatcher = watch(file('settings.json'), { ignoreInitial: true, atomic: true });

@@ -131,3 +131,34 @@ test('the link map can show health', async () => {
   await page.keyboard.press('Escape');
   await expect(map).toHaveCount(0);
 });
+
+test('the way back is a button that can be clicked, clear of the window’s own buttons', async () => {
+  const views = [
+    ['Wiki health', report()],
+    ['Link map', page.getByRole('dialog', { name: 'Link map of wiki' })],
+  ] as const;
+  for (const [button, view] of views) {
+    await page.getByRole('button', { name: button, exact: true }).click();
+    const back = view.getByRole('button', { name: 'Back to page' });
+    await expect(back).toBeVisible();
+    // The Mac's window buttons take up the first 68px or so.
+    const box = await back.boundingBox();
+    if (process.platform === 'darwin') expect(box?.x).toBeGreaterThan(72);
+    // Level with them: their middle is 20px down.
+    expect(Math.abs((box?.y ?? 0) + (box?.height ?? 0) / 2 - 20)).toBeLessThanOrEqual(3);
+    // A spot that drags the window never gets the click, which a test's own clicks would not show.
+    const regions = await view
+      .locator('.zoom-bar button')
+      .evaluateAll((all) => [...new Set(all.map((el) => getComputedStyle(el).getPropertyValue('-webkit-app-region')))]);
+    expect(regions).toEqual(['no-drag']);
+    // Every button fits, down to the smallest window.
+    for (const w of [480, 620, 1280]) {
+      await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]?.setSize(width, 860), w);
+      await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(w);
+      for (const b of await view.locator('.zoom-bar button').all()) await expect(b).toBeInViewport({ ratio: 1 });
+      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `back-${button.slice(0, 4)}-${w}.png`) });
+    }
+    await back.click();
+    await expect(view).toHaveCount(0);
+  }
+});
