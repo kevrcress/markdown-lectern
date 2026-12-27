@@ -124,3 +124,22 @@ test('the link map shows the wiki, and opens the page clicked or searched for', 
     await page.screenshot({ path: path.join(process.env['LECTERN_E2E_SHOTS'], 'linked-from.png') });
   }
 });
+
+test('the link map opens again right after a page is opened from it', async () => {
+  const map = page.getByRole('dialog', { name: /^Link map of/ });
+  await menu('Link Map');
+  await map.getByRole('searchbox', { name: 'Find a page' }).fill('rolling');
+  await expect(map.getByRole('button', { name: 'Rolling back' })).toBeVisible();
+  // The map is gone at once, not a frame later: on a slow computer the menu command can come before that frame.
+  const gone = await map.getByRole('button', { name: 'Rolling back' }).evaluate(async (button) => {
+    (button as HTMLElement).click();
+    await Promise.resolve();
+    return document.querySelector('.link-map') === null;
+  });
+  expect(gone).toBe(true);
+  await menu('Link Map');
+  await expect(h1()).toHaveText('Rolling back');
+  await expect(map).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(map).toHaveCount(0);
+});

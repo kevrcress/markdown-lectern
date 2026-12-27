@@ -88,11 +88,23 @@
     limit = STEP;
   }
 
+  let closed = false;
+  /**
+   * Close, and say so at once. The dialog's own close event waits for the next frame, and a menu command that
+   * came first would find this view still open and close it instead of opening it again.
+   */
+  function close(): void {
+    if (closed) return;
+    closed = true;
+    dialog?.close();
+    onClose();
+  }
+
   function open(event: MouseEvent, path: string, problem?: PageProblem): void {
     const where = whereTo(event);
     onOpen(path, where, problem ? { kind: problem.kind, ref: problem.ref } : null);
     // A background tab leaves the report up, to open more.
-    if (where !== 'tab') dialog?.close();
+    if (where !== 'tab') close();
   }
 
   function sortBy(key: SortKey): void {
@@ -137,9 +149,9 @@
     </span>{/if}
 {/snippet}
 
-<dialog class="zoom-view health" bind:this={dialog} aria-label="Health of {wiki.title}" onclose={onClose}>
+<dialog class="zoom-view health" bind:this={dialog} aria-label="Health of {wiki.title}" onclose={close}>
   <div class="zoom-bar">
-    <button class="ibtn zoom-back" title="Back to the page (Esc)" onclick={() => dialog?.close()}>
+    <button class="ibtn zoom-back" title="Back to the page (Esc)" onclick={close}>
       <svg
         width="14"
         height="14"

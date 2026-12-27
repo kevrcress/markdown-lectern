@@ -17,6 +17,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '0.17.2',
+    date: '2026-12-27',
+    changes: [
+      'Reopened tabs and bookmarked sections come back at the right place in narrow windows. The page could end up a section or more away when its fonts loaded late.',
+      'The link map and Wiki Health open again right after you open a page from them; on a slow computer the shortcut could do nothing.',
+    ],
+  },
+  {
     version: '0.17.1',
     date: '2026-12-23',
     changes: [

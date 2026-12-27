@@ -27,6 +27,7 @@ import {
   appOrigin,
   broadcast,
   createWindow,
+  IN_BACKGROUND,
   noteQuitting,
   openPaths,
   targetWindow,
@@ -52,6 +53,8 @@ if (handleSquirrelEvent()) {
 }
 
 function start(): void {
+  // macOS brings a starting app to the front unless it has no Dock icon.
+  if (IN_BACKGROUND && process.platform === 'darwin') app.setActivationPolicy('accessory');
   app.enableSandbox();
   registerSchemes();
   hardenWebContents(appOrigin);
@@ -78,7 +81,7 @@ function start(): void {
   app.on('second-instance', (_event, argv, cwd) => {
     const paths = pathArgs(argv.slice(1), cwd);
     if (paths.length > 0) open(paths);
-    else targetWindow()?.focus();
+    else if (!IN_BACKGROUND) targetWindow()?.focus();
   });
 
   void app.whenReady().then(async () => {
