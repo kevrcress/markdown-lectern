@@ -234,6 +234,24 @@
     ];
   }
 
+  let placed = 0;
+  /**
+   * Put the reader at a place on the page. The app's fonts load when text first needs them, and wrap it
+   * differently from the font shown until then, so a place found before they arrive is found again after,
+   * unless the reader has scrolled in the meantime.
+   */
+  function place(put: () => void): void {
+    put();
+    if (!scroller || document.fonts.status !== 'loading') return;
+    const mine = ++placed;
+    const at = scroller.scrollTop;
+    void document.fonts.ready.then(() => {
+      if (mine !== placed || scroller?.scrollTop !== at) return;
+      put();
+      spy();
+    });
+  }
+
   /** Scroll to a broken link or missing image and mark it. It may be gone if the page was edited meanwhile. */
   function showSpot(spot: Spot): void {
     if (!body || !scroller) return;
@@ -248,7 +266,9 @@
       return;
     }
     for (let d = el.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true;
-    scroller.scrollTop = contentTop(el) - scroller.clientHeight / 3;
+    place(() => {
+      if (scroller) scroller.scrollTop = contentTop(el) - scroller.clientHeight / 3;
+    });
     highlight(el);
   }
 
@@ -260,16 +280,20 @@
     flashLineInView?: number | null;
   }): void {
     popover = null;
+    placed++;
     if (!scroller) return;
     if (opts.anchor && typeof opts.anchor !== 'string') {
       showSpot(opts.anchor);
     } else if (opts.anchor) {
       const el = byId(opts.anchor);
-      if (el) scrollToEl(el, false);
+      if (el) place(() => scrollToEl(el, false));
       else scroller.scrollTop = 0;
     } else if (opts.restore) {
-      const el = opts.restore.id ? byId(opts.restore.id) : null;
-      scroller.scrollTop = (el ? contentTop(el) : 0) + opts.restore.offset;
+      const { id, offset } = opts.restore;
+      const el = id ? byId(id) : null;
+      place(() => {
+        if (scroller) scroller.scrollTop = (el ? contentTop(el) : 0) + offset;
+      });
     } else if (opts.scrollTop !== undefined) {
       scroller.scrollTop = opts.scrollTop;
     }

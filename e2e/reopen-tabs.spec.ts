@@ -68,6 +68,38 @@ test('tabs, the active tab and the reading position come back after a restart', 
   await expect(h1(page)).toHaveText('Glossary');
 });
 
+test('the reading position holds when the fonts load after the page', async () => {
+  const long = Array.from({ length: 40 }, (_, i) => `## Part ${i}\n\n${'Some text to read. '.repeat(40)}\n`).join('\n');
+  writeFileSync(path.join(wiki, 'Home.md'), `# Platform Wiki\n\n${long}`);
+  const page = await launch(wiki);
+  await expect(h1(page)).toHaveText('Platform Wiki');
+  // At this width each part takes a line more in the app's font than in the one shown until it loads.
+  await app?.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1024, 700));
+  await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(1024);
+  const part = page.locator('.doc-body h2#part-20');
+  await part.evaluate((el) => el.scrollIntoView());
+  await expect.poll(session).toContain('part-19');
+
+  // Routing also turns the browser's cache off, so the reloaded page has to fetch its fonts again.
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let asked = 0;
+  await page.route('**/*.woff2', async (route) => {
+    asked++;
+    await held;
+    await route.continue();
+  });
+  await page.reload();
+  await expect(h1(page)).toHaveText('Platform Wiki');
+  await expect.poll(() => asked).toBeGreaterThan(0);
+  const top = async (): Promise<number> => (await part.boundingBox())?.y ?? 9999;
+  await expect.poll(top).toBeLessThan(200);
+  release();
+  await page.evaluate(async () => void (await document.fonts.ready));
+  await expect.poll(top).toBeGreaterThan(50);
+  await expect.poll(top).toBeLessThan(90);
+});
+
 test('a file opened at launch comes first, and a deleted page is skipped', async () => {
   await openTwo();
   await expect.poll(session).toContain('Glossary.md');

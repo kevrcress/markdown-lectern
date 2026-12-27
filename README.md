@@ -597,18 +597,20 @@ npm test
 npm run test:e2e
 ```
 
+On your own computer the end-to-end tests open their windows in the background, so you can keep working while they run. Set `LECTERN_BACKGROUND=0` to run them in front, as CI does.
+
 - `packages/renderer-core/test/`: every element in the design's rendering list, hostile HTML, theme parsing and fallback, preset contrast, Azure DevOps names, tree order and link resolution against `fixtures/sample-wiki`, and GitHub wiki links against `fixtures/github-wiki`
 - `src/**/*.test.ts`: asset URLs, granted folders, path acceptance, editor command parsing, wiki scanning, quick-open ranking, the link index and the link map's layout data
 - `e2e/smoke.spec.ts`: launches the built app against a throwaway profile (`LECTERN_USER_DATA`) and checks the wiki tree, navigation, Mermaid, external links, quick open, themes, theme editing, keyboard navigation and the narrow-window drawer
 - `e2e/folder-readme.spec.ts`: a folder's README opens as the folder's page, and **View › Use README as Folder Page** lists READMEs as pages again
 - `e2e/live-reload.spec.ts` and `e2e/github-wiki.spec.ts`: on copies of the fixtures, an on-screen edit is highlighted in place; a GitHub wiki opens on Home with its sidebar and footer, `[[Page]]` links open pages wherever they live, and editing `_Footer.md` updates the open page
 - `e2e/crash-recovery.spec.ts`: a window whose page crashes or freezes offers to reload and gets its tabs back, or goes to the start screen
-- `e2e/reopen-tabs.spec.ts`: windows, tabs and reading positions come back after a restart, skipping deleted pages, unless the setting is off
+- `e2e/reopen-tabs.spec.ts`: windows, tabs and reading positions come back after a restart, skipping deleted pages, unless the setting is off; the position holds when the fonts load late
 - `e2e/attachments.spec.ts`: a linked PDF opens in its app; a script, a symlink out of the folder and a missing file do not
 - `e2e/math.spec.ts`: formulas are laid out in the theme's colour, and dollar amounts stay text
 - `e2e/system-theme.spec.ts`: the theme follows the system light or dark mode, and picking a theme sets the current mode's
 - `e2e/recent-changes.spec.ts`: recently changed pages are listed newest first and follow edits and deletions
-- `e2e/backlinks.spec.ts`: **Linked from** lists the pages linking to a page and follows edits and new pages; the link map opens pages from a dot or a search, narrows to the current page, and closes with Esc
+- `e2e/backlinks.spec.ts`: **Linked from** lists the pages linking to a page and follows edits and new pages; the link map opens pages from a dot or a search, narrows to the current page, closes with Esc, and opens again right after a page is opened from it
 - `e2e/split-view.spec.ts`: a link, a sidebar page or **Split View** opens a second page beside the first, with its own history, scroll position and live reload; find, the sidebar, F6, **Close Tab** and printing act on the side being read; the divider resizes, and the split comes back after a restart
 - `e2e/link-preview.spec.ts`: hovering or tabbing to a link shows the start of its page or section, a footnote's text, a website's address or that the page is missing, with nothing in the card that loads or can be clicked; Esc, scrolling and following the link close it
 - `e2e/wiki-health.spec.ts`: the report lists a broken link, a missing image and an orphan, opens the page at the problem, sorts pages by last change, marks old ones and follows edits; the link map marks the same pages; **Back to page** closes both, and every button at the top fits in a narrow window

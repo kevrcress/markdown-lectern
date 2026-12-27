@@ -14,6 +14,9 @@ import { dropWikis } from './wiki';
 const DEV_URL = MAIN_WINDOW_VITE_DEV_SERVER_URL;
 export const PROD_ORIGIN = `${APP_SCHEME}://app`;
 
+/** The tests set this so their windows open behind whatever you are doing, without taking the keyboard. */
+export const IN_BACKGROUND = process.env['LECTERN_BACKGROUND'] === '1';
+
 const pending = new Map<number, OpenTarget[]>();
 /** The tabs each window last reported. */
 const sessions = new Map<number, WindowSession>();
@@ -81,6 +84,8 @@ export function createWindow(
       allowRunningInsecureContent: false,
       webviewTag: false,
       spellcheck: false,
+      // A window behind others stops drawing, which would leave the tests waiting.
+      backgroundThrottling: !IN_BACKGROUND,
     },
   });
   const id = win.webContents.id;
@@ -89,7 +94,7 @@ export function createWindow(
     sessions.set(id, session);
     restoring.set(id, session);
   }
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => (IN_BACKGROUND ? win.showInactive() : win.show()));
   win.on('focus', () => (lastFocused = win));
   win.on('maximize', () => win.webContents.send(IPC.winMaximized, true));
   win.on('unmaximize', () => win.webContents.send(IPC.winMaximized, false));
@@ -230,7 +235,7 @@ export function openPaths(paths: readonly OpenTarget[]): void {
   if (ready.has(id)) win.webContents.send(IPC.openPaths, paths);
   else pending.set(id, [...(pending.get(id) ?? []), ...paths]);
   if (win.isMinimized()) win.restore();
-  win.focus();
+  if (!IN_BACKGROUND) win.focus();
 }
 
 export function targetWindow(): BrowserWindow | null {
