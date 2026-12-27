@@ -97,6 +97,7 @@
       .stop();
     // Mostly the same pages as before: settle from where they are instead of starting over.
     if (known > next.nodes.length / 2) simulation.alpha(0.3);
+    if (canvas) canvas.dataset['settled'] = 'false';
     redraw();
   }
 
@@ -139,7 +140,8 @@
     // With reduced motion the layout is not animated: it shows once it has settled.
     if (settled || !reduceMotion) draw();
     if (!settled) redraw();
-    if (canvas) canvas.dataset['settled'] = String(settled);
+    // For the tests: the pages are here and have stopped moving.
+    if (canvas) canvas.dataset['settled'] = String(graph !== null && settled);
   }
 
   function draw(): void {

@@ -111,6 +111,8 @@ test('the link map shows the wiki, and opens the page clicked or searched for', 
   // From the menu; Enter opens the first match; Esc closes and leaves the page alone.
   await menu('Link Map');
   await map.getByRole('searchbox', { name: 'Find a page' }).fill('home');
+  // The map fetches its pages each time it opens, and Enter does nothing until there is a match.
+  await expect(map.getByRole('button', { name: 'Home', exact: true })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(h1()).toHaveText('Platform Wiki');
   await menu('Link Map');
